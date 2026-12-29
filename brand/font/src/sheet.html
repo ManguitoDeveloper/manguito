@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Manguito · Muestra</title>
+<style>
+/*FACES*/
+*{box-sizing:border-box;margin:0}
+body{font:500 16px/1.45 Manguito,sans-serif;color:#18181b;background:#fbfbf9;width:1400px}
+header,section{padding:80px 100px}
+header{background:#8edb5c;color:#053a26;padding-top:90px}
+h1{font-weight:900;font-size:236px;line-height:.98;margin-left:-8px}
+header p{font-size:26px;font-weight:500;margin-top:26px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:64px}
+.facts b{display:block;font-weight:900;font-size:64px;line-height:1.1}
+h2{font-weight:900;font-size:44px;line-height:1.1;margin-bottom:36px}
+h3{font-weight:700;font-size:18px;margin:34px 0 12px}
+.row{display:grid;grid-template-columns:150px 60px 150px 1fr;align-items:center;border-top:1px solid #b9b9b9;height:124px}
+.row .aa{color:#f56f0b}.row b{font-size:20px;font-weight:700}.row i{font-style:normal;color:#6b6b6b}
+.row .aa{font-size:84px;line-height:1}.row .say{font-size:41px;line-height:1;white-space:nowrap}
+.sizes div{display:grid;grid-template-columns:70px 1fr;align-items:baseline;border-top:1px solid #0b6b45;padding:12px 0 8px}
+.sizes i{font-style:normal;color:#fffbe8;font-size:14px}.sizes span{line-height:1.15;white-space:nowrap}
+[data-layer="Acerca de"]{background:#f56f0b;color:#1d0b00}
+[data-layer="Tamaños"]{background:#053a26;color:#8edb5c}[data-layer="Tamaños"] h2{color:#fffbe8}
+[data-layer="Glifos"]{background:#fffbe8;color:#053a26}
+[data-layer="Código"]{background:#1a1b26;color:#c0caf5}[data-layer="Código"] h2{color:#7aa2f7}
+[data-layer="OpenType"]{background:#ffe22e;color:#1d0b00}
+.about{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.about img{width:480px;margin:-110px 0 -110px -40px}.about p{font-size:20px}.about p+p{margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(20,60px);padding:1px 0 0 1px}
+.grid span{border:1px solid #d8d3b8;margin:-1px 0 0 -1px;height:64px;font-size:34px;line-height:1;text-align:center;padding-top:14px}
+.heavy{font-weight:900}
+.code{display:grid;grid-template-columns:repeat(8,150px);padding:1px 0 0 1px}
+.code div{border:1px solid #3b4261;margin:-1px 0 0 -1px;height:108px;text-align:center;padding-top:18px}
+.code b{display:block;font-size:42px;line-height:1.1;font-weight:700}.code small{display:block;color:#7aa2f7;font-size:15px;font-feature-settings:"calt" 0,"liga" 0;margin-top:4px}
+.snippet{background:#24283b;color:#c0caf5;border-radius:14px;padding:30px 36px;margin-top:34px;font-size:25px;line-height:1.7}
+.ot{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.ot div{background:#fffbe8;border-radius:14px;padding:22px 26px;height:236px}
+.ot h3{margin:0}.ot small{color:#6b6b6b;font-size:14px}
+.ot .off,.ot .on{display:block;line-height:1.2;white-space:nowrap}.ot .off{font-size:26px;color:#6b6b6b;margin-top:16px}.ot .on{font-size:56px;font-weight:700;margin-top:4px}
+footer{padding:0}
+</style>
+<header data-layer="Portada"><h1>Manguito</h1><p>Diseñada por Daniel Hernández. De ManguitoDev.</p>
+<div class="facts"><div><b>8</b>pesos</div><div><b id="count"></b>caracteres</div><div><b id="pairs"></b>ligaduras de código</div><div><b>Ñ</b>español completo</div></div></header>
+<section data-layer="Pesos"><h2>Pesos</h2><div id="weights"></div></section>
+<section data-layer="Acerca de"><div class="about"><img src="../logo/svg/solid.svg" alt="Logo"><div><h2>Nace de tres letras</h2><p>La D, la e y la v del logo ponen las reglas: minúsculas pequeñas junto a las mayúsculas, puntas que son círculos perfectos y letras hechas de círculos, con palos que crecen de ellos. Las esquinas son suaves, como las de la D.</p><p>En el peso Black esas tres letras son exactamente las del logo. Cuando escribes Dev, la D recupera su hoja. La Q es Manguibot de lado: su cola es la punta del mango. La a, la l y la t terminan en un rabito.</p></div></div></section>
+<section data-layer="Tamaños"><h2>Tamaños</h2><div class="sizes" id="sizes"></div></section>
+<section data-layer="Glifos"><h2>Mapa de glifos</h2><div id="map"></div></section>
+<section data-layer="Código"><h2>Ligaduras de código</h2><div class="code" id="code"></div><div class="snippet"><p>const dev = (idea) =&gt; idea !== null &amp;&amp; idea.length &gt;= 1 ? build(idea) : &lt;Mango /&gt;;</p><p>if (a === b || c != d) i++; // 1920x1080 -&gt; listo</p></div></section>
+<section data-layer="OpenType"><h2>Funciones OpenType</h2><div class="ot" id="ot"></div></section>
+<script>
+const GROUPS=/*GROUPS*/;
+const CODE=["->","-->","<-","<--","<->","=>","==>","<==","<=>","~>","==","===","!=","!==","<=",">=",":=","::","...","++","--","---","**","***","&&","||","^^","!a","??","?.","|>","<|","<<",">>","//","///","/*","*/","</","/>","</>","<>"];
+const $=(id)=>document.getElementById(id),make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+$("count").textContent=GROUPS.reduce((n,[,c])=>n+c.length,0);$("pairs").textContent=CODE.length+1;
+for(const [name,w] of [["ExtraLight",200],["Light",300],["Regular",400],["Medium",500],["SemiBold",600],["Bold",700],["ExtraBold",800],["Black",900]]){
+  const aa=make("span",{className:"aa",textContent:"Aa"}),say=make("span",{className:"say",textContent:"El pingüino quiere piña y jamón, ¿sí?"});
+  aa.style.fontWeight=say.style.fontWeight=w;
+  $("weights").append(make("div",{className:"row"},make("b",{textContent:name}),make("i",{textContent:w}),aa,say));
+}
+for(const [px,w,say] of [[120,900,"Mango maduro"],[84,700,"Queso, piña y café"],[60,600,"Hago apps en Caracas, 2026"],[42,500,"¿Dónde está el ñandú? ¡Aquí, señora!"],[30,400,"El veloz murciélago hindú comía feliz cardillo y kiwi"],[21,400,"El pingüino Wenceslao hizo kilómetros bajo exhaustiva lluvia y frío, añoraba a su querido cachorro"]]){
+  const s=make("span",{textContent:say});s.style.cssText=`font-size:${px}px;font-weight:${w}`;$("sizes").append(make("div",{},make("i",{textContent:px}),s));
+}
+for(const [title,chars] of GROUPS)$("map").append(make("h3",{textContent:title}),make("div",{className:"grid heavy"},...chars.map((c)=>make("span",{textContent:c}))));
+for(const c of CODE)$("code").append(make("div",{},make("b",{textContent:c}),make("small",{textContent:c})));
+for(const [name,tag,say] of [["La hoja de Dev","calt","Dev"],["Operadores lógicos","calt","!a && b || c"],["¿ ¡ ante mayúscula","calt","¿Qué? ¡Ya!"],["Signos para mayúsculas","case","«SÍ-NO»"],["Cifras de igual ancho","tnum","11,90"],["Fracciones","frac","1/2 5/8"],["Ordinales","ordn","1a 2o"],["Superíndice","sups","m2 x3"],["Multiplicación","calt","16x9"]]){
+  const off=make("span",{className:"off",textContent:say}),on=make("span",{className:"on",textContent:say});
+  off.style.fontFeatureSettings=`"${tag}" 0`;on.style.fontFeatureSettings=`"${tag}" 1`;
+  $("ot").append(make("div",{},make("h3",{textContent:name}),make("small",{textContent:tag}),off,on));
+}
+</script>
+</html>

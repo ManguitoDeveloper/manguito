@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<!--
+  Portfolio splash + hero banner. Self-contained: open it in a browser, or drop it into your site.
+  Built from the HyperFrames project (compositions/splash.html) so it matches the reference film:
+  outline draw -> flat fill + shine -> glossy 3D pop with lens glint -> whip turn to the right third
+  -> hero copy. After the intro the logo keeps floating, catches a shine every 7.5 s and leans
+  gently toward the mouse.
+  Sound: splash-sound.m4a beside this file (browsers only allow it after a click, hence the button).
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dev Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <style>
+    :root { --bg-a: #fbfbf9; --bg-b: #f3f2ef; --bg-c: #eae8e5; --bg-d: #e2e0dc; --text: #18181b; --muted: #55555d; --accent: #c94f00; }
+    body.dark { --bg-a: #1f2129; --bg-b: #16181e; --bg-c: #101217; --bg-d: #0b0c10; --text: #f4f4f6; --muted: #a1a1aa; --accent: #f59e45; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg-c);
+      overflow-x: hidden;
+      transition: color 0.35s ease;
+    }
+    .hero { position: relative; width: 100%; height: 100vh; min-height: 560px; overflow: hidden; }
+    #sp-bg {
+      position: absolute; inset: 0;
+      background: radial-gradient(120vmax 78vmax at 44% 46%, var(--bg-a) 0%, var(--bg-b) 45%, var(--bg-c) 78%, var(--bg-d) 100%);
+      transition: background 0.35s ease;
+    }
+    /* Dark theme: flat background, no radial glow. */
+    body.dark #sp-bg { background: #101217; }
+    #sp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; }
+    #sp-flat { position: absolute; overflow: visible; pointer-events: none; }
+    #sp-flat .draw-path { stroke-dasharray: 1005; stroke-dashoffset: 1005; }
+    /* Specular glint: a zero-size anchor the 3D scene pins to the D's top-left bevel each frame. */
+    #sp-flare { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transform-origin: 0 0; }
+    #sp-flare > div { position: absolute; opacity: 0; border-radius: 50%; }
+    #sp-flare .bloom {
+      left: -230px; top: -230px; width: 460px; height: 460px;
+      background: radial-gradient(circle, rgba(255, 238, 205, 0.55) 0%, rgba(255, 222, 170, 0.22) 28%, rgba(255, 210, 150, 0.07) 52%, rgba(255, 210, 150, 0) 72%);
+    }
+    #sp-flare .streak {
+      left: -520px; top: -16px; width: 1040px; height: 32px;
+      background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 250, 238, 0.7) 0%, rgba(255, 236, 205, 0.28) 18%, rgba(255, 228, 190, 0.08) 48%, rgba(255, 228, 190, 0) 100%);
+    }
+    #sp-flare .star { left: 0; top: 0; width: 0; height: 0; border-radius: 0; }
+    #sp-flare .star i { position: absolute; display: block; border-radius: 50%; }
+    #sp-flare .star .h {
+      left: -160px; top: -2px; width: 320px; height: 4px;
+      background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 246, 225, 0.4) 35%, rgba(255, 246, 225, 0) 100%);
+    }
+    #sp-flare .star .v {
+      left: -2px; top: -85px; width: 4px; height: 170px;
+      background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 246, 225, 0.35) 35%, rgba(255, 246, 225, 0) 100%);
+    }
+    #sp-flare .core {
+      left: -44px; top: -44px; width: 88px; height: 88px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 250, 0.92) 12%, rgba(255, 244, 220, 0.45) 32%, rgba(255, 236, 200, 0.12) 58%, rgba(255, 236, 200, 0) 75%);
+    }
+    #sp-hero {
+      position: absolute; z-index: 3;
+      left: clamp(1.5rem, 10vw, 12rem); top: 50%; transform: translateY(-50%);
+      width: min(42rem, 44vw);
+    }
+    #sp-hero .reveal { opacity: 0; }
+    .sp-badge { display: inline-block; font-size: clamp(0.78rem, 1.15vw, 1.05rem); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.1rem; }
+    #sp-hero h1 { font-size: clamp(2.4rem, 5.4vw, 6.4rem); line-height: 1.04; font-weight: 800; letter-spacing: -0.035em; margin-bottom: 1.4rem; }
+    #sp-hero p { font-size: clamp(1rem, 1.6vw, 1.5rem); line-height: 1.55; color: var(--muted); margin-bottom: 2.2rem; max-width: 36rem; }
+    .sp-cta { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+    .sp-btn {
+      display: inline-block; padding: 0.95rem 1.8rem; border-radius: 999px; font-weight: 600; font-size: clamp(0.92rem, 1.1vw, 1.1rem);
+      text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .sp-btn:hover { transform: translateY(-2px); }
+    .sp-btn.primary { background: linear-gradient(135deg, #e0820f, #c24a0c); color: #fff; box-shadow: 0 14px 30px -12px rgba(229, 98, 25, 0.55); }
+    .sp-btn.ghost { color: var(--text); border: 1.5px solid color-mix(in srgb, var(--text) 22%, transparent); }
+    body.mobile #sp-hero { left: 50%; top: auto; bottom: 3.5rem; transform: translateX(-50%); width: min(34rem, 88vw); text-align: center; }
+    body.mobile .sp-cta { justify-content: center; }
+    .controls { position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 10; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .controls button {
+      background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); backdrop-filter: blur(10px);
+      padding: 0.48rem 0.95rem; border-radius: 999px; font: 600 0.8rem/1 inherit; font-family: inherit; cursor: pointer;
+    }
+    .controls button.pulse { border-color: rgba(236, 121, 27, 0.6); color: #ec791b; }
+    body.mobile .controls { top: 1rem; bottom: auto; }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div id="sp-bg"></div>
+    <canvas id="sp-canvas"></canvas>
+    <svg id="sp-flat" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-label="Logo">
+        <defs>
+          <radialGradient id="grad-top" gradientUnits="userSpaceOnUse" cx="132" cy="182" r="295">
+            <stop offset="0%" stop-color="#FFEF63" />
+            <stop offset="46%" stop-color="#FBC234" />
+            <stop offset="100%" stop-color="#F5A122" />
+          </radialGradient>
+          <linearGradient id="grad-bottom" gradientUnits="userSpaceOnUse" x1="125" y1="335" x2="405" y2="465">
+            <stop offset="0%" stop-color="#F3911E" />
+            <stop offset="52%" stop-color="#EC791B" />
+            <stop offset="100%" stop-color="#E56219" />
+          </linearGradient>
+          <linearGradient id="grad-leaf" gradientUnits="userSpaceOnUse" x1="116" y1="40" x2="216" y2="126">
+            <stop offset="0%" stop-color="#8BCE53" />
+            <stop offset="52%" stop-color="#70BA40" />
+            <stop offset="100%" stop-color="#58A833" />
+          </linearGradient>
+          <linearGradient id="grad-stem" gradientUnits="userSpaceOnUse" x1="245" y1="81" x2="230" y2="140">
+            <stop offset="0%" stop-color="#6EB83D" />
+            <stop offset="100%" stop-color="#54A231" />
+          </linearGradient>
+          <linearGradient id="sheen-grad" x1="0%" y1="0%" x2="100%" y2="25%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+            <stop offset="48%" stop-color="#fffdf4" stop-opacity="0.5" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </linearGradient>
+          <clipPath id="d-clip">
+            <path clip-rule="evenodd" fill-rule="evenodd" d="
+              M 146 144 L 252 144 C 342 144 412 216 412 308 C 412 400 342 472 252 472
+              L 146 472 C 120 472 100 452 100 426 L 100 190 C 100 164 120 144 146 144 Z
+              M 193 229 Q 188 229 188 234 L 188 382 Q 188 387 193 387 L 240 387
+              C 286 387 320 353 320 308 C 320 263 286 229 240 229 Z" />
+          </clipPath>
+        </defs>
+
+        <g id="sp-fills" opacity="0">
+          <g clip-path="url(#d-clip)">
+            <rect x="80" y="120" width="360" height="380" fill="url(#grad-top)" />
+            <path d="M 88 398 C 110 330 144 312 192 312 C 276 312 346 276 416 190 L 430 490 L 88 490 Z" fill="url(#grad-bottom)" />
+            <rect id="sp-svg-sheen" x="-190" y="100" width="150" height="420" transform="skewX(-22)" fill="url(#sheen-grad)" />
+          </g>
+          <path d="M 116 40 C 176 34 218 74 216 126 C 156 130 114 92 116 40 Z" fill="url(#grad-leaf)" />
+          <path id="sp-stem-fill" d="" fill="url(#grad-stem)" />
+        </g>
+
+        <g id="sp-strokes" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path class="draw-path" pathLength="1000" stroke="#F08A1C" stroke-width="3.6" d="
+            M 146 144 L 252 144 C 342 144 412 216 412 308 C 412 400 342 472 252 472
+            L 146 472 C 120 472 100 452 100 426 L 100 190 C 100 164 120 144 146 144 Z" />
+          <path class="draw-path" pathLength="1000" stroke="#F08A1C" stroke-width="3.6" d="
+            M 193 229 Q 188 229 188 234 L 188 382 Q 188 387 193 387 L 240 387
+            C 286 387 320 353 320 308 C 320 263 286 229 240 229 Z" />
+          <path class="draw-path" pathLength="1000" stroke="#70BA40" stroke-width="3.4"
+            d="M 116 40 C 176 34 218 74 216 126 C 156 130 114 92 116 40 Z" />
+          <path id="sp-stem-stroke" class="draw-path" pathLength="1000" stroke="#5CA935" stroke-width="3.2" d="" />
+        </g>
+      </svg>
+    <div id="sp-flare">
+        <div class="bloom"></div>
+        <div class="streak"></div>
+        <div class="star"><i class="h"></i><i class="v"></i></div>
+        <div class="core"></div>
+      </div>
+    <div id="sp-hero">
+      <span class="sp-badge reveal">Available for projects</span>
+      <h1 class="reveal">Fresh digital experiences, built to perform.</h1>
+      <p class="reveal">Creative developer crafting interactive web interfaces, smooth motion systems, and clean full-stack architecture.</p>
+      <div class="sp-cta reveal">
+        <a href="#work" class="sp-btn primary">View Projects</a>
+        <a href="#contact" class="sp-btn ghost">Get in Touch</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button id="replay-btn">Replay w/ Sound</button>
+    <button id="sound-btn">Sound: On</button>
+    <button id="theme-btn">Toggle Dark BG</button>
+  </div>
+  <audio id="sp-audio" src="splash-sound.m4a" preload="auto"></audio>
+
+  <script>
+    (function () {
+      var tl = gsap.timeline({ paused: true });
+      // 1. Outline draws itself (0 - 0.8s).
+      tl.fromTo("#sp-flat .draw-path",
+        { strokeDashoffset: 1005 },
+        { strokeDashoffset: 0, duration: 0.68, ease: "power1.out", stagger: 0.05 }, 0);
+
+      // 2. Flat fill floods in, outline melts away, a shine crosses the flat logo.
+      tl.fromTo("#sp-fills", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out" }, 0.95);
+      tl.fromTo("#sp-strokes", { opacity: 1 }, { opacity: 0, duration: 0.35, ease: "power1.out" }, 1.08);
+      tl.fromTo("#sp-svg-sheen", { attr: { x: -190 } }, { attr: { x: 580 }, duration: 0.6, ease: "power2.inOut" }, 1.2);
+
+      // 3. Hand-off: the 3D logo sits exactly under the flat one, then takes over.
+      tl.fromTo("#sp-canvas", { opacity: 0 }, { opacity: 1, duration: 0.04, ease: "none" }, 1.82);
+      tl.fromTo("#sp-flat", { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "none" }, 1.86);
+
+      // 4. Specular glints where the shine crosses the D's top-left bevel: a soft bloom, a hot core,
+      // a faint four-point star turning a few degrees, and a soft anamorphic streak.
+      function glint(at, p) {
+        tl.fromTo("#sp-flare .bloom", { opacity: 0, scale: 0.6 }, { opacity: 0.85 * p, scale: 1, duration: 0.3, ease: "power2.out" }, at - 0.06);
+        tl.to("#sp-flare .bloom", { opacity: 0, scale: 1.15, duration: 0.6, ease: "sine.inOut" }, at + 0.26);
+        tl.fromTo("#sp-flare .core", { opacity: 0, scale: 0.25 }, { opacity: p, scale: 1, duration: 0.16, ease: "power3.out" }, at);
+        tl.to("#sp-flare .core", { opacity: 0, scale: 0.55, duration: 0.42, ease: "power2.in" }, at + 0.18);
+        tl.fromTo("#sp-flare .star", { opacity: 0, scale: 0.35 }, { opacity: 0.8 * p, scale: 1, duration: 0.24, ease: "power3.out" }, at + 0.02);
+        tl.to("#sp-flare .star", { opacity: 0, scale: 0.7, duration: 0.4, ease: "power2.in" }, at + 0.28);
+        tl.fromTo("#sp-flare .star", { rotation: -7 }, { rotation: 5, duration: 0.68, ease: "none" }, at + 0.02);
+        tl.fromTo("#sp-flare .streak", { opacity: 0, scaleX: 0.35 }, { opacity: 0.75 * p, scaleX: 1, duration: 0.3, ease: "power2.out" }, at - 0.02);
+        tl.to("#sp-flare .streak", { opacity: 0, scaleX: 1.18, duration: 0.5, ease: "power2.in" }, at + 0.3);
+      }
+      glint(2.86, 1);
+      glint(8.12, 0.55);
+
+      // 5. Hero copy reveals on the left once the logo has landed on the right.
+      tl.fromTo("#sp-hero .reveal",
+        { opacity: 0, y: 28 },
+        { opacity: 1, y: 0, duration: 0.85, stagger: 0.11, ease: "power3.out" }, 5.95);
+
+      var audio = document.getElementById("sp-audio");
+      var replayBtn = document.getElementById("replay-btn");
+      var soundBtn = document.getElementById("sound-btn");
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var raw = { x: 0, y: 0, at: -10 };
+      var mouse = { x: 0, y: 0, w: 0 };
+      var t0 = null, started = false;
+      // ?t=7 starts the intro 7 s in (handy while tweaking the copy or layout).
+      var startAt = parseFloat(new URLSearchParams(location.search).get("t")) || 0;
+
+      window.addEventListener("pointermove", function (e) {
+        raw.x = (e.clientX / window.innerWidth) * 2 - 1;
+        raw.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raw.at = performance.now();
+      });
+
+      function playSound() {
+        audio.currentTime = 0;
+        var p = audio.play();
+        if (p && p.catch) p.then(function () { replayBtn.classList.remove("pulse"); }, function () { replayBtn.classList.add("pulse"); });
+      }
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        if (t0 === null) { t0 = now - (reduced ? 7300 : startAt * 1000); startAt = 0; }
+        var t = (now - t0) / 1000;
+        tl.seek(Math.min(t, 10), false);
+        // The mouse only steers once the logo has landed; it drifts home when the pointer rests.
+        var active = t > 7.3 && now - raw.at < 2200 ? 1 : 0;
+        mouse.w += (active - mouse.w) * 0.03;
+        mouse.x += (raw.x * mouse.w - mouse.x) * 0.05;
+        mouse.y += (raw.y * mouse.w - mouse.y) * 0.05;
+        if (host.render) host.render(t);
+      }
+
+      var host = {
+        mouse: mouse,
+        render: null,
+        start: function () {
+          if (started) return;
+          started = true;
+          if (!reduced && !audio.muted) playSound();
+          requestAnimationFrame(frame);
+        },
+      };
+      window.__splashWeb = host;
+
+      replayBtn.addEventListener("click", function () {
+        t0 = null;
+        audio.muted = false;
+        soundBtn.textContent = "Sound: On";
+        playSound();
+      });
+      soundBtn.addEventListener("click", function () {
+        audio.muted = !audio.muted;
+        soundBtn.textContent = "Sound: " + (audio.muted ? "Muted" : "On");
+      });
+      document.getElementById("theme-btn").addEventListener("click", function () {
+        document.body.classList.toggle("dark");
+      });
+    })();
+  </script>
+
+  <script type="module">
+      import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.184.0/+esm";
+      import { toCreasedNormals } from "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/utils/BufferGeometryUtils.js/+esm";
+
+      const host = window.__splashWeb;
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let VIEW_H = 1080; // scene units that fill the viewport height
+      const FOV = 30;
+      // Camera distance at which 1 world unit = 1 pixel on the z = 0 plane.
+      let CAM_Z = 1080 / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+      const FLAT_SCALE = 1.22; // matches the flat SVG's 624.64px box
+      const POP_SCALE = 1.6; // the camera pushes in on the 3D logo while it is centred
+      const SETTLE_SCALE = 1.5; // and eases back a little as it glides right
+      const L = { settleX: 509, settleY: 0 }; // where the logo lands, set by layout()
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas: document.getElementById("sp-canvas"),
+        alpha: true,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(W, H, false);
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.12;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(FOV, W / H, 10, CAM_Z * 3);
+      camera.position.set(0, 0, CAM_Z);
+
+      // ---------- Studio environment: warm room, big soft boxes for candy gloss ----------
+      function studioEnvironment() {
+        const env = new THREE.Scene();
+        env.add(new THREE.Mesh(
+          new THREE.SphereGeometry(24, 32, 24),
+          new THREE.MeshBasicMaterial({ color: 0x7a6656, side: THREE.BackSide })
+        ));
+        const box = (w, h, pos, r, g, b) => {
+          const m = new THREE.Mesh(
+            new THREE.PlaneGeometry(w, h),
+            new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(r, g, b), side: THREE.DoubleSide })
+          );
+          m.position.set(...pos);
+          m.lookAt(0, 0, 0);
+          env.add(m);
+        };
+        box(16, 7, [-1, 11.5, 2], 2.5, 2.45, 2.35);   // overhead
+        box(4.5, 13, [-11.5, 2, 2], 2.0, 1.95, 1.85);  // left strip
+        box(5.5, 13, [11.5, 0.5, 1.5], 2.2, 1.5, 0.8); // warm right strip
+        box(14, 10, [0, -11, 2], 1.4, 0.98, 0.58);     // warm floor bounce
+        box(10, 6, [0, 2, 12], 1.25, 1.2, 1.15);       // soft front fill (faces mirror it)
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const tex = pmrem.fromScene(env, 0.04).texture;
+        pmrem.dispose();
+        return tex;
+      }
+      scene.environment = studioEnvironment();
+      scene.environmentIntensity = 0.5;
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xffd9a8, 1.15));
+      const keyLight = new THREE.DirectionalLight(0xfffdf6, 1.05);
+      keyLight.position.set(-3.5, 7, 10);
+      scene.add(keyLight);
+      const warmBounce = new THREE.DirectionalLight(0xffb060, 0.3);
+      warmBounce.position.set(-6.5, -3.5, 5);
+      scene.add(warmBounce);
+      const backRim = new THREE.DirectionalLight(0xfff6e3, 0.6);
+      backRim.position.set(6, 5, -7);
+      scene.add(backRim);
+
+      // ---------- Shader: flat-to-lit morph, fresnel rim, liquid sheen ----------
+      const U = {
+        uFlatMix: { value: 1 },
+        uSheenPos: { value: -1.8 },
+        uSheenIntensity: { value: 0 },
+      };
+      function enhance(material, { sheen = true, rim = [1, 0.96, 0.84], rimStrength = 0.28 } = {}) {
+        material.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, U);
+          shader.vertexShader = shader.vertexShader
+            .replace("#include <common>", `#include <common>
+              varying vec3 vLocalPos; varying vec3 vLocalNorm; varying vec3 vRimDir; varying vec3 vRimNorm;`)
+            .replace("#include <project_vertex>", `#include <project_vertex>
+              vLocalPos = position; vLocalNorm = normal;
+              vRimDir = normalize(-mvPosition.xyz); vRimNorm = normalize(normalMatrix * normal);`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace("#include <common>", `#include <common>
+              uniform float uFlatMix; uniform float uSheenPos; uniform float uSheenIntensity;
+              varying vec3 vLocalPos; varying vec3 vLocalNorm; varying vec3 vRimDir; varying vec3 vRimNorm;`)
+            .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+              vec4 flatSrgb = linearToOutputTexel(vec4(diffuseColor.rgb, 1.0));
+              vec3 outC = mix(gl_FragColor.rgb, flatSrgb.rgb, uFlatMix);
+              vec3 nV = normalize(vRimNorm);
+              float fres = pow(1.0 - clamp(dot(nV, normalize(vRimDir)), 0.0, 1.0), 2.6);
+              float topMask = clamp(nV.y * 0.65 + nV.x * 0.35 + 0.52, 0.15, 1.0);
+              outC += vec3(${rim.join(", ")}) * fres * topMask * ${rimStrength.toFixed(3)} * (1.0 - uFlatMix);
+              ${sheen ? `
+                // A soft-box reflection sliding across the clearcoat: a wide warm glow with a slim
+                // bright core, bent by the surface normal so it wraps over the bevels. Screen-blended,
+                // so the orange stays saturated instead of washing out to flat white.
+                float diag = (vLocalPos.x * 0.72 + vLocalPos.y * 0.55) / 235.0;
+                diag += (nV.x * 0.55 + nV.y * 0.35) * 0.22;
+                float dd = diag - uSheenPos;
+                float glow = exp(-dd * dd / 0.29);
+                float core = exp(-dd * dd / 0.0113);
+                float facing = 0.55 + 0.45 * clamp(nV.z, 0.0, 1.0);
+                vec3 sh = (vec3(1.0, 0.92, 0.76) * glow * 0.2 + vec3(1.0, 0.985, 0.95) * core * 0.46 * (1.0 + fres * 0.9))
+                          * facing * uSheenIntensity;
+                outC = 1.0 - (1.0 - outC) * (1.0 - clamp(sh, 0.0, 1.0));
+              ` : ""}
+              gl_FragColor.rgb = outC;`);
+        };
+        material.customProgramCacheKey = () => `splash-${sheen}-${rimStrength}`;
+      }
+
+      // ---------- Textures that match the SVG gradients exactly ----------
+      const canvasTex = (w, h, draw) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        draw(c.getContext("2d"));
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return t;
+      };
+      const dTexture = canvasTex(2048, 2048, (ctx) => {
+        ctx.scale(4, 4);
+        const top = ctx.createRadialGradient(132, 182, 0, 132, 182, 295);
+        top.addColorStop(0, "#FFEF63");
+        top.addColorStop(0.46, "#FBC234");
+        top.addColorStop(1, "#F5A122");
+        ctx.fillStyle = top;
+        ctx.fillRect(0, 0, 512, 512);
+        const bottom = ctx.createLinearGradient(125, 335, 405, 465);
+        bottom.addColorStop(0, "#F3911E");
+        bottom.addColorStop(0.52, "#EC791B");
+        bottom.addColorStop(1, "#E56219");
+        ctx.fillStyle = bottom;
+        ctx.beginPath();
+        ctx.moveTo(88, 398);
+        ctx.bezierCurveTo(110, 330, 144, 312, 192, 312);
+        ctx.bezierCurveTo(276, 312, 346, 276, 416, 190);
+        ctx.lineTo(480, 170);
+        ctx.lineTo(480, 512);
+        ctx.lineTo(0, 512);
+        ctx.closePath();
+        ctx.fill();
+      });
+      const leafTexture = canvasTex(512, 512, (ctx) => {
+        const g = ctx.createLinearGradient(116, 40, 216, 126);
+        g.addColorStop(0, "#8BCE53");
+        g.addColorStop(0.52, "#70BA40");
+        g.addColorStop(1, "#58A833");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+      });
+      const stemTexture = canvasTex(128, 256, (ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0, "#6EB83D");
+        g.addColorStop(1, "#54A231");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 256);
+      });
+      const radialTexture = (stops) => canvasTex(512, 512, (ctx) => {
+        const g = ctx.createRadialGradient(256, 256, 8, 256, 256, 240);
+        stops.forEach(([p, c]) => g.addColorStop(p, c));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+      });
+
+      // ---------- Geometry ----------
+      const sx = (v) => v - 256;
+      const sy = (v) => 256 - v;
+
+      function planarUVs(geo) {
+        const pos = geo.attributes.position;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 256) / 512, (pos.getY(i) + 256) / 512);
+        uv.needsUpdate = true;
+      }
+
+      // Side walls a touch deeper orange (as in the film), plus soft occlusion inside the counter.
+      function wallTintAndAO(geo, halfDepth, bevel) {
+        const pos = geo.attributes.position;
+        const nrm = geo.attributes.normal;
+        const col = new Float32Array(pos.count * 3);
+        const maxZ = halfDepth + bevel;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+          const nz = Math.abs(nrm.getZ(i));
+          const wall = 1 - nz;
+          let r = 1 - wall * 0.01, g = 1 - wall * 0.07, b = 1 - wall * 0.13;
+          const px = vx + 256, py = 256 - vy;
+          if (px > 170 && px < 338 && py > 212 && py < 404 && Math.abs(vz) < maxZ - 0.5) {
+            const ao = (1 - Math.min(1, Math.abs(vz) / maxZ)) * (1 - nz * 0.68);
+            r *= 1 - ao * 0.12;
+            g *= 1 - ao * 0.24;
+            b *= 1 - ao * 0.32;
+          }
+          col[i * 3] = r;
+          col[i * 3 + 1] = g;
+          col[i * 3 + 2] = b;
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      }
+
+      // Pillowed leaf whose equator is the exact SVG Bezier outline.
+      function sculptedLeaf(halfThick = 14, rings = 14, segs = 44) {
+        const p = (x, y) => new THREE.Vector2(sx(x), sy(y));
+        const c1 = new THREE.CubicBezierCurve(p(116, 40), p(176, 34), p(218, 74), p(216, 126));
+        const c2 = new THREE.CubicBezierCurve(p(216, 126), p(156, 130), p(114, 92), p(116, 40));
+        const perim = [];
+        for (let i = 0; i < segs; i++) perim.push(c1.getPoint(i / segs));
+        for (let i = 0; i < segs; i++) perim.push(c2.getPoint(i / segs));
+        const M = perim.length;
+        const cx = sx(166), cy = sy(83);
+        const positions = [], uvs = [], idx = [];
+        const vert = (x, y, z) => {
+          positions.push(x, y, z);
+          uvs.push((x + 256) / 512, (y + 256) / 512);
+          return positions.length / 3 - 1;
+        };
+        const zProfile = (u) => halfThick * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 1 / 2.2);
+        const cf = vert(cx, cy, halfThick);
+        const cb = vert(cx, cy, -halfThick);
+        const front = [], back = [];
+        for (let k = 1; k < rings; k++) {
+          const u = Math.sin((k / rings) * Math.PI * 0.5);
+          const z = zProfile(u);
+          const f = [], b = [];
+          for (let j = 0; j < M; j++) {
+            const x = cx + (perim[j].x - cx) * u;
+            const y = cy + (perim[j].y - cy) * u;
+            f.push(vert(x, y, z));
+            b.push(vert(x, y, -z));
+          }
+          front.push(f);
+          back.push(b);
+        }
+        const eq = perim.map((q) => vert(q.x, q.y, 0));
+        front.push(eq);
+        back.push(eq);
+        for (let j = 0; j < M; j++) {
+          const n = (j + 1) % M;
+          idx.push(cf, front[0][n], front[0][j]);
+          idx.push(cb, back[0][j], back[0][n]);
+        }
+        for (let k = 0; k < front.length - 1; k++) {
+          for (let j = 0; j < M; j++) {
+            const n = (j + 1) % M;
+            idx.push(front[k][j], front[k][n], front[k + 1][j]);
+            idx.push(front[k][n], front[k + 1][n], front[k + 1][j]);
+            idx.push(back[k][j], back[k + 1][j], back[k][n]);
+            idx.push(back[k][n], back[k + 1][j], back[k + 1][n]);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Tapered stem; also returns its exact z = 0 silhouette as an SVG path.
+      function sculptedStem(curve, radiusFn, tubular = 28, radial = 24, capRings = 8) {
+        const rings = [], left = [], right = [];
+        const ring = (c, r, rad) => {
+          const pts = [];
+          for (let j = 0; j <= radial; j++) {
+            const th = (j / radial) * Math.PI * 2;
+            pts.push(c.x + r.x * Math.cos(th) * rad, c.y + r.y * Math.cos(th) * rad, c.z + Math.sin(th) * rad);
+          }
+          rings.push(pts);
+          left.push([+(256 + (c.x - r.x * rad)).toFixed(2), +(256 - (c.y - r.y * rad)).toFixed(2)]);
+          right.push([+(256 + (c.x + r.x * rad)).toFixed(2), +(256 - (c.y + r.y * rad)).toFixed(2)]);
+        };
+        const frame = (t) => {
+          const p = curve.getPoint(t);
+          const tan = curve.getTangent(t).normalize();
+          return { p, tan, right: new THREE.Vector3(tan.y, -tan.x, 0).normalize() };
+        };
+        const f0 = frame(0), r0 = radiusFn(0);
+        for (let i = 0; i < capRings; i++) {
+          const phi = -Math.PI / 2 + (i / capRings) * (Math.PI / 2);
+          ring(f0.p.clone().addScaledVector(f0.tan, Math.sin(phi) * r0 * 0.45), f0.right, Math.max(0.001, Math.cos(phi) * r0));
+        }
+        for (let i = 0; i <= tubular; i++) {
+          const f = frame(i / tubular);
+          ring(f.p, f.right, radiusFn(i / tubular));
+        }
+        const f1 = frame(1), r1 = radiusFn(1);
+        for (let i = 1; i <= capRings; i++) {
+          const phi = (i / capRings) * (Math.PI / 2);
+          ring(f1.p.clone().addScaledVector(f1.tan, Math.sin(phi) * r1), f1.right, Math.max(0.001, Math.cos(phi) * r1));
+        }
+        const positions = [], uvs = [], idx = [];
+        const stride = radial + 1;
+        rings.forEach((r, i) => {
+          positions.push(...r);
+          for (let j = 0; j <= radial; j++) uvs.push(j / radial, i / (rings.length - 1));
+        });
+        for (let i = 0; i < rings.length - 1; i++) {
+          for (let j = 0; j < radial; j++) {
+            const a = i * stride + j, b = (i + 1) * stride + j, c = a + 1, d = b + 1;
+            idx.push(a, b, c, b, d, c);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const pts = [...left, ...right.slice(1, -1).reverse()];
+        const d = `M ${pts[0][0]} ${pts[0][1]} ` + pts.slice(1).map(([x, y]) => `L ${x} ${y}`).join(" ") + " Z";
+        return { geo, d };
+      }
+
+      const anchor = new THREE.Group(); // position + scale on screen
+      const pivot = new THREE.Group(); // rotation, depth morph, float
+      anchor.add(pivot);
+      scene.add(anchor);
+
+      // A. The D, extruded with a soft rounded bevel.
+      const dShape = new THREE.Shape();
+      dShape.moveTo(sx(146), sy(153));
+      dShape.lineTo(sx(252), sy(153));
+      dShape.bezierCurveTo(sx(337), sy(153), sx(403), sy(221), sx(403), sy(308));
+      dShape.bezierCurveTo(sx(403), sy(395), sx(337), sy(463), sx(252), sy(463));
+      dShape.lineTo(sx(146), sy(463));
+      dShape.bezierCurveTo(sx(125.5), sy(463), sx(109), sy(446.5), sx(109), sy(426));
+      dShape.lineTo(sx(109), sy(190));
+      dShape.bezierCurveTo(sx(109), sy(169.5), sx(125.5), sy(153), sx(146), sy(153));
+      const hole = new THREE.Path();
+      hole.moveTo(sx(193), sy(220));
+      hole.quadraticCurveTo(sx(179), sy(220), sx(179), sy(234));
+      hole.lineTo(sx(179), sy(382));
+      hole.quadraticCurveTo(sx(179), sy(396), sx(193), sy(396));
+      hole.lineTo(sx(240), sy(396));
+      hole.bezierCurveTo(sx(291), sy(396), sx(329), sy(358), sx(329), sy(308));
+      hole.bezierCurveTo(sx(329), sy(258), sx(291), sy(220), sx(240), sy(220));
+      hole.lineTo(sx(193), sy(220));
+      dShape.holes.push(hole);
+
+      const D_DEPTH = 64;
+      const D_BEVEL = 13;
+      let dGeo = new THREE.ExtrudeGeometry(dShape, {
+        depth: D_DEPTH,
+        bevelEnabled: true,
+        bevelThickness: D_BEVEL,
+        bevelSize: 9,
+        bevelSegments: 16,
+        curveSegments: 72,
+      });
+      dGeo.translate(0, 0, -D_DEPTH / 2);
+      dGeo = toCreasedNormals(dGeo, THREE.MathUtils.degToRad(55));
+      planarUVs(dGeo);
+      wallTintAndAO(dGeo, D_DEPTH / 2, D_BEVEL);
+
+      const dMat = new THREE.MeshPhysicalMaterial({
+        map: dTexture,
+        vertexColors: true,
+        roughness: 0.3,
+        metalness: 0,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.14,
+        ior: 1.5,
+        sheen: 0.15,
+        sheenRoughness: 0.45,
+        sheenColor: new THREE.Color(0xffb84d),
+      });
+      enhance(dMat, { sheen: true, rim: [1, 0.96, 0.84], rimStrength: 0.3 });
+      pivot.add(new THREE.Mesh(dGeo, dMat));
+
+      // B. Leaf.
+      const leafGeo = sculptedLeaf(14, 14, 44);
+      const leafPX = sx(216), leafPY = sy(126);
+      leafGeo.translate(-leafPX, -leafPY, 0);
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        map: leafTexture,
+        roughness: 0.28,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.15,
+        sheen: 0.12,
+        sheenColor: new THREE.Color(0x8bce53),
+      });
+      enhance(leafMat, { sheen: false, rim: [0.92, 1, 0.82], rimStrength: 0.24 });
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      pivot.add(leaf);
+
+      // C. Stem, with the flat SVG stem locked to its outline.
+      const stemCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(sx(230), sy(137), 0),
+        new THREE.Vector3(sx(233), sy(111), 0),
+        new THREE.Vector3(sx(246), sy(90), 0)
+      );
+      const stem = sculptedStem(stemCurve, (t) => 6 + t * 2.9);
+      document.getElementById("sp-stem-fill").setAttribute("d", stem.d);
+      document.getElementById("sp-stem-stroke").setAttribute("d", stem.d);
+      const stemPX = sx(230), stemPY = sy(139.5);
+      stem.geo.translate(-stemPX, -stemPY, 0);
+      const stemMat = new THREE.MeshPhysicalMaterial({
+        map: stemTexture,
+        roughness: 0.28,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.17,
+      });
+      enhance(stemMat, { sheen: false, rim: [0.9, 1, 0.8], rimStrength: 0.22 });
+      const stemMesh = new THREE.Mesh(stem.geo, stemMat);
+      pivot.add(stemMesh);
+
+      // D. Soft contact shadow on the floor.
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: radialTexture([
+          [0, "rgba(70, 44, 20, 0.26)"],
+          [0.45, "rgba(70, 44, 20, 0.1)"],
+          [1, "rgba(60, 34, 12, 0)"],
+        ]),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(520, 190), shadowMat);
+      shadow.rotation.x = -Math.PI * 0.47;
+      shadow.position.set(0, sy(534), -10);
+      anchor.add(shadow);
+
+      // E. Faint warm aura behind the logo.
+      const auraMat = new THREE.MeshBasicMaterial({
+        map: radialTexture([
+          [0, "rgba(255, 214, 120, 0.22)"],
+          [0.5, "rgba(243, 160, 60, 0.06)"],
+          [1, "rgba(243, 145, 30, 0)"],
+        ]),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const aura = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), auraMat);
+      aura.position.set(0, sy(290), -120);
+      anchor.add(aura);
+
+      const glintP = new THREE.Vector3();
+      const flareEl = document.getElementById("sp-flare");
+
+      // ---------- Motion: tweens write into a plain state object ----------
+      const S = {
+        scale: FLAT_SCALE, x: 0, glide: 0, depth: 0.001, flat: 1, tiltX: 0, tiltY: 0,
+        shadow: 0, aura: 0, sheenPos: -1.8, sheen: 0, env: 0.5,
+        keyX: -3.5, keyY: 7, keyZ: 10,
+        stemRZ: 0, stemRX: 0, stemDY: 0, leafRX: 0, leafRY: 0, leafRZ: 0, leafDY: 0,
+        idle: 0,
+      };
+      const a = gsap.timeline({ paused: true });
+      // Pop into 3D (1.92 - 3.6s).
+      a.to(S, { depth: 1, duration: 1.4, ease: "power2.inOut" }, 1.92)
+        .to(S, { flat: 0.32, duration: 1.3, ease: "power2.inOut" }, 1.95)
+        .to(S, { scale: POP_SCALE, duration: 1.1, ease: "back.out(1.15)" }, 1.95)
+        .to(S, { tiltY: -0.12, tiltX: 0.035, duration: 1.6, ease: "power2.inOut" }, 1.96)
+        .to(S, { keyX: 4.5, keyY: 7.5, keyZ: 9, duration: 1.8, ease: "power2.inOut" }, 1.96)
+        .to(S, { shadow: 1, duration: 1.2, ease: "power2.out" }, 2.1)
+        .to(S, { aura: 0.8, duration: 1.4, ease: "power2.out" }, 2.1)
+        .to(S, { env: 0.85, duration: 0.5, ease: "power2.out" }, 2.4)
+        .to(S, { env: 0.55, duration: 0.9, ease: "power2.inOut" }, 3.0)
+        // Leaf and stem lag behind, then settle.
+        .to(S, { stemRZ: -0.1, stemRX: 0.08, stemDY: 3.5, duration: 0.65, ease: "sine.inOut" }, 2.02)
+        .to(S, { stemRZ: 0.025, stemRX: -0.02, stemDY: 0, duration: 0.7, ease: "sine.inOut" }, 2.67)
+        .to(S, { stemRZ: 0, stemRX: 0, duration: 0.6, ease: "sine.out" }, 3.37)
+        .to(S, { leafRZ: 0.13, leafRY: -0.15, leafRX: -0.08, leafDY: 4, duration: 0.72, ease: "sine.inOut" }, 2.1)
+        .to(S, { leafRZ: -0.03, leafRY: 0.03, leafRX: 0.02, leafDY: 0, duration: 0.75, ease: "sine.inOut" }, 2.82)
+        .to(S, { leafRZ: 0, leafRY: 0, leafRX: 0, duration: 0.6, ease: "sine.out" }, 3.57)
+        // Big liquid shine sweep across the 3D face (glint fires on the left edge).
+        .set(S, { sheenPos: -1.6 }, 2.45)
+        .to(S, { sheen: 1, duration: 0.35, ease: "sine.out" }, 2.45)
+        .to(S, { sheenPos: 1.8, duration: 1.05, ease: "power2.inOut" }, 2.45)
+        .to(S, { sheen: 0, duration: 0.4, ease: "sine.in" }, 3.1)
+        // Floating idle fades in after the pop.
+        .to(S, { idle: 1, duration: 1.4, ease: "sine.inOut" }, 3.0)
+        // Glide to the right third during the whip turn.
+        .to(S, { glide: 1, duration: 1.45, ease: "power2.inOut" }, 4.95)
+        .to(S, { scale: SETTLE_SCALE, duration: 1.45, ease: "power2.inOut" }, 4.95)
+        .to(S, { tiltX: 0.03, duration: 1.6, ease: "power2.inOut" }, 5.4)
+        .to(S, { shadow: 0.85, duration: 0.5, ease: "sine.inOut" }, 5.6)
+        .to(S, { shadow: 1, duration: 0.8, ease: "sine.inOut" }, 6.3)
+        // Idle shine sweeps.
+        .set(S, { sheenPos: -1.6 }, 7.6)
+        .to(S, { sheen: 0.7, duration: 0.3, ease: "sine.out" }, 7.6)
+        .to(S, { sheenPos: 1.8, duration: 1.2, ease: "power2.inOut" }, 7.6)
+        .to(S, { sheen: 0, duration: 0.35, ease: "power1.in" }, 8.45)
+        .set(S, { sheenPos: -1.6 }, 9.05)
+        .to(S, { sheen: 0.55, duration: 0.25, ease: "sine.out" }, 9.05)
+        .to(S, { sheenPos: 1.8, duration: 0.85, ease: "power2.inOut" }, 9.05)
+        .to(S, { sheen: 0, duration: 0.3, ease: "power1.in" }, 9.6);
+
+      // The whip turn (as in the film): a slow wind-up showing the left side until it is
+      // edge-on at 6.1s, a very fast pass through the back, then a long ease into the settled
+      // three-quarter view that shows the right side.
+      // Seen from the left of frame, the logo reads edge-on a little before 90 degrees.
+      const PRE = -0.12, EDGE = Math.PI / 2 - 0.2, OUT = Math.PI * 2 - 1.25, FINAL = Math.PI * 2 - 0.62;
+      function turn(t) {
+        if (t < 4.95) return null;
+        if (t < 6.1) { const u = (t - 4.95) / 1.15; return PRE + (EDGE - PRE) * Math.pow(u, 1.7); }
+        if (t < 6.3) { const u = (t - 6.1) / 0.2; return EDGE + (OUT - EDGE) * u; }
+        const u = Math.min(1, (t - 6.3) / 0.95);
+        return OUT + (FINAL - OUT) * (1 - Math.pow(1 - u, 3));
+      }
+
+      const M = host.mouse;
+      const sheenEase = gsap.parseEase("power2.inOut");
+      host.render = (t) => {
+        a.seek(Math.min(t, 9.98), false);
+        // After the intro: a soft shine sweep every 7.5 s, forever.
+        if (t > 10) {
+          const c = (t - 10) % 7.5;
+          if (c < 1.3) {
+            S.sheenPos = -1.6 + 3.4 * sheenEase(c / 1.3);
+            S.sheen = 0.42 * Math.min(1, c / 0.25) * Math.min(1, (1.3 - c) / 0.35);
+          } else S.sheen = 0;
+        }
+        const it = Math.max(0, t - 3.0);
+        const idle = S.idle;
+        const floatY = Math.sin(it * 1.7) * 9 * idle;
+        const floatX = Math.sin(it * 0.9) * 3 * idle;
+        const turned = turn(t);
+        const rotY = turned === null ? S.tiltY : turned;
+
+        anchor.position.set(S.glide * L.settleX + floatX, S.glide * L.settleY + floatY, 0);
+        anchor.scale.setScalar(S.scale);
+        pivot.scale.set(1, 1, S.depth);
+        pivot.rotation.set(
+          S.tiltX + Math.sin(it * 1.1) * 0.03 * idle - M.y * 0.09 * M.w,
+          rotY + Math.sin(it * 0.75) * 0.04 * idle + M.x * 0.16 * M.w,
+          Math.sin(it * 0.6) * 0.014 * idle
+        );
+        // Contact shadow breathes with the float and narrows when the logo turns edge-on.
+        const edge = Math.abs(Math.sin(pivot.rotation.y));
+        shadow.position.y = sy(534) - floatY / S.scale;
+        shadow.scale.set((1 - (floatY / 9) * 0.05) * (1 - edge * 0.45), 1 - (floatY / 9) * 0.05, 1);
+        shadowMat.opacity = S.shadow * (1 - (floatY / 9) * 0.08);
+        // The warm glow behind the logo is off in the dark theme.
+        auraMat.opacity = document.body.classList.contains("dark") ? 0 : S.aura;
+
+        stemMesh.position.set(stemPX, stemPY + S.stemDY, 0);
+        stemMesh.rotation.set(S.stemRX, 0, S.stemRZ + Math.sin(it * 1.45) * 0.026 * idle);
+        leaf.position.set(leafPX, leafPY + S.leafDY, 0);
+        leaf.rotation.set(
+          S.leafRX,
+          S.leafRY + Math.sin(it * 1.05) * 0.022 * idle,
+          S.leafRZ + Math.sin(it * 1.45 - 0.55) * 0.036 * idle
+        );
+
+        U.uFlatMix.value = S.flat;
+        U.uSheenPos.value = S.sheenPos;
+        U.uSheenIntensity.value = S.sheen;
+        scene.environmentIntensity = S.env;
+        keyLight.position.set(S.keyX, S.keyY, S.keyZ);
+
+        // Pin the glint to the D's top-left bevel corner, wherever the logo is.
+        anchor.updateMatrixWorld(true);
+        glintP.set(sx(117), sy(161), D_DEPTH / 2 + D_BEVEL * 0.55);
+        pivot.localToWorld(glintP).project(camera);
+        flareEl.style.left = ((glintP.x + 1) / 2) * W + "px";
+        flareEl.style.top = ((1 - glintP.y) / 2) * H + "px";
+
+        renderer.render(scene, camera);
+      };
+
+      // ---------- Responsive layout ----------
+      const flatEl = document.getElementById("sp-flat");
+      function layout() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        const aspect = W / H;
+        const mobile = W <= 820 || aspect < 1.05;
+        // Wide screens: the logo is ~46% of the height, as in the film. Narrower screens
+        // pull the camera back so the logo and the copy both fit.
+        VIEW_H = mobile ? Math.max(1080 * 1.25, (1080 * 0.95) / aspect) : aspect >= 1.6 ? 1080 : (1080 * 1.6) / aspect;
+        CAM_Z = VIEW_H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+        camera.aspect = aspect;
+        camera.far = CAM_Z * 3;
+        camera.position.z = CAM_Z;
+        camera.updateProjectionMatrix();
+        renderer.setSize(W, H, false);
+        L.settleX = mobile ? 0 : VIEW_H * aspect * 0.265;
+        L.settleY = mobile ? VIEW_H * 0.2 : 0;
+        const px = H / VIEW_H; // CSS pixels per scene unit
+        const box = 512 * FLAT_SCALE * px;
+        flatEl.style.width = flatEl.style.height = box + "px";
+        flatEl.style.left = W / 2 - box / 2 + "px";
+        flatEl.style.top = H / 2 - box / 2 + "px";
+        // The glint is drawn for a 1080px-tall frame; scale it with the scene.
+        flareEl.style.transform = `scale(${px})`;
+        document.body.classList.toggle("mobile", mobile);
+      }
+      layout();
+      window.addEventListener("resize", layout);
+      renderer.compile(scene, camera);
+      host.start();
+    </script>
+</body>
+</html>

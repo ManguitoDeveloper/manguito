@@ -1,0 +1,21 @@
+{
+  "upper": ["#ffe22e", "#ffc01e", "#ffa216"],
+  "lower": ["#ff8c10", "#f56f0b", "#dd5207"],
+  "leaf": ["#7ccb30", "#4f9a1b"],
+  "line": "#ff8c10",
+  "wordmark": "#555555",
+  "gradients": {
+    "D (upper)": { "type": "linear", "stops": [
+      { "color": "#ffa216", "position": 0, "midpoint": 0.801 },
+      { "color": "#ffe22e", "position": 0.873, "midpoint": 0.527 },
+      { "color": "#ffe22e", "position": 1 }] },
+    "D (Lower)": { "type": "linear", "stops": [
+      { "color": "#dd5207", "position": 0, "midpoint": 0.465 },
+      { "color": "#f56f0b", "position": 0.261, "midpoint": 0.474 },
+      { "color": "#ff8c10", "position": 0.639, "midpoint": 0.5 },
+      { "color": "#ff8c10", "position": 1 }] },
+    "Leaves": { "type": "linear", "stops": [
+      { "color": "#4f9a1b", "position": 0, "midpoint": 0.5 },
+      { "color": "#7ccb30", "position": 1 }] }
+  }
+}

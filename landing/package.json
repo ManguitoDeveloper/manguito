@@ -1,0 +1,22 @@
+{
+  "name": "manguito-portfolio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"server/test/*.test.js\"",
+    "out": "node server/out.mjs",
+    "serve": "node server/serve.mjs",
+    "publish-site": "node server/publish.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource/maple-mono": "^5.3.1",
+    "gsap": "3.14.2",
+    "three": "~0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.177.0"
+  }
+}

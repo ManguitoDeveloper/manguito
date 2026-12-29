@@ -1,0 +1,1 @@
+{"name":"manguito-brandbook","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"reveal.js":"6.0.2"}}

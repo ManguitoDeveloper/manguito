@@ -1,0 +1,24 @@
+{
+  "name": "manguitodev-mascot",
+  "version": "1.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "main": "mascot.js",
+  "types": "mascot.d.ts",
+  "exports": {
+    ".": {
+      "types": "./mascot.d.ts",
+      "default": "./mascot.js"
+    },
+    "./standalone": {
+      "types": "./mascot.d.ts",
+      "default": "./mascot.standalone.js"
+    },
+    "./assets/*": "./assets/*"
+  },
+  "sideEffects": false,
+  "peerDependencies": {
+    "three": "^0.188.0"
+  }
+}

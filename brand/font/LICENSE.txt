@@ -1,0 +1,20 @@
+Manguito
+Copyright 2026 Daniel Hernández
+
+The Manguito typeface is shared under Creative Commons Attribution 4.0
+International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Use it, share it and change it, also for work you're paid for. Credit it once,
+in your credits, your README or a line in your CSS:
+
+    Manguito font by Daniel Hernández, github.com/ManguitoDeveloper, CC BY 4.0
+
+If you changed it, say so.
+
+Reserved
+Some glyphs are the ManguitoDev brand: U+E000 (the D with its leaf), U+E001
+(the whole logo), the leaf that appears on the D of "Dev", the D, e and v of
+Black (the logo's own drawings) and the Q (Manguibot seen from the side).
+Writing with them is fine. Using them on their own as a mark, a logo or a
+character isn't. CC BY gives no trademark rights (section 2(b)(2)).

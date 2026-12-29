@@ -1,0 +1,19 @@
+{
+  "name": "manguito-landing",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "manguito-dev.com", "custom_domain": true }],
+  "logpush": false,
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false }, "traces": { "enabled": false } },
+  "assets": { "directory": "../out", "run_worker_first": ["/api/*"] },
+  "vars": {
+    "CAL_URL": "https://api.cal.com",
+    "CAL_USER": "manguito-dev",
+    "CAL_EVENT": "30min",
+    "TURNSTILE_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    "TURNSTILE_HOSTNAME": "manguito-dev.com",
+    "TIMES_CACHE_SECONDS": "45"
+  }
+}

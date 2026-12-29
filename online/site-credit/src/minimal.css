@@ -1,0 +1,8 @@
+@font-face { font-family: "Manguito credit line"; font-weight: 600; src: url("FONT") format("woff2"); }
+@font-face { font-family: "Manguito credit line"; font-weight: 900; src: url("NAMEFONT") format("woff2"); }
+a.manguito-mini:any-link { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: 600 11px/1 "Manguito credit line", system-ui, sans-serif; font-feature-settings: normal; letter-spacing: normal; word-spacing: normal; text-transform: none; text-decoration: none; text-shadow: none; white-space: nowrap; vertical-align: middle; }
+a.manguito-mini:focus-visible { outline: 2px solid transparent; scale: 1.04; }
+.manguito-mini :is(span, b) { margin: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; word-spacing: inherit; text-transform: inherit; }
+.manguito-mini svg { display: block; margin: 0; padding: 0; overflow: visible; flex: none; width: auto; height: 15.5px; fill: currentColor; }
+.manguito-mini b { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 900; }
+a.manguito-mini:is(:hover, :focus-visible) b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }

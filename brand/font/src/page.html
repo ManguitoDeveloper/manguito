@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manguito · Fuente</title>
+<style>
+/*FACES*/
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:9.5rem}
+body{font:500 1rem/1.45 Manguito,sans-serif;color:#18181b;background:#fbfbf9;-webkit-font-smoothing:antialiased}
+.wrap{width:min(100% - 2.5rem,71rem);margin-inline:auto}
+header{position:sticky;top:0;z-index:5;background:#8edb5c;color:#053a26}
+.title{display:flex;align-items:end;justify-content:space-between;gap:1.5rem;padding:1.5rem 0 1.1rem}
+h1{font-weight:900;font-size:3.25rem;line-height:1}
+.title p{margin-top:.35rem}
+.get{flex:none;background:#053a26;color:#fffbe8;border-radius:99px;padding:.6rem 1.25rem .55rem;text-decoration:none;font-weight:600}
+nav{border:0}
+nav .wrap{display:flex;gap:1.75rem;overflow-x:auto;scrollbar-width:none}
+nav a{color:#053a26;text-decoration:none;padding:.7rem 0;border-bottom:2px solid transparent;white-space:nowrap}
+nav a[aria-current=true]{font-weight:800;border-color:#053a26}
+section{padding:2.75rem 0 3.5rem}
+h2{font-weight:900;font-size:2.25rem;margin-bottom:1.6rem}
+h3{font-weight:500;font-size:.95rem;margin:0 0 .55rem}
+label,.label{display:block;font-size:.95rem;margin-bottom:.45rem}
+select,input[type=text]{font:inherit;width:100%;padding:.6rem .8rem .5rem;border:1px solid #8f8f8f;border-radius:.35rem;background:#fff;color:inherit}
+input[type=range]{width:100%;accent-color:#0b6b45}
+:focus-visible{outline:3px solid #7aa2f7;outline-offset:2px}
+.tools{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:1.5rem;align-items:end;margin-bottom:2.25rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,15.4rem),1fr));gap:1rem}
+.card:nth-child(8n+1){background:#8edb5c;color:#053a26}.card:nth-child(8n+2){background:#ffe22e;color:#1d0b00}.card:nth-child(8n+3){background:#1a1b26;color:#c0caf5}.card:nth-child(8n+4){background:#f56f0b;color:#1d0b00}.card:nth-child(8n+5){background:#7aa2f7;color:#1a1b26}.card:nth-child(8n+6){background:#053a26;color:#8edb5c}.card:nth-child(8n+7){background:#fffbe8;color:#053a26}.card:nth-child(8n+8){background:#18181b;color:#fbfbf9}
+.card{border-radius:1.25rem;padding:1.4rem 1.4rem 1.3rem;min-width:0;display:flex;flex-direction:column}
+.card p{line-height:1.13;overflow-wrap:anywhere;margin:1.4rem 0;min-height:7.5rem}
+.card h3{font-weight:600}.card a{align-self:end;margin-top:auto;border:1.5px solid currentColor;color:inherit;text-decoration:none;border-radius:99px;padding:.4rem 1rem .35rem;font-weight:500;font-size:.95rem}
+.map{display:grid;grid-template-columns:16.7rem 1fr;gap:2.25rem;align-items:start}
+.side{position:sticky;top:10.5rem}
+.big{border:1px solid #cfcfcf;border-radius:.35rem;margin-top:.9rem;overflow:hidden}
+.big svg{display:block;width:100%;height:auto}
+.big text{fill:#053a26;text-anchor:middle}.big .m{stroke:#f56f0b;stroke-width:3;display:none}.big .n{font-size:30px;fill:#0b6b45;text-anchor:start;display:none}
+.metrics .m,.metrics .n{display:inline}
+.info{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid #cfcfcf;padding:.75rem .9rem;font-size:.86rem}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:.1rem .8rem}.info dt{font-weight:700}.info dd{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.info button{border:1.5px solid #8f8f8f;border-radius:99px;padding:.35rem .85rem .3rem;font-size:.86rem;font-weight:500}
+.switch{display:flex;gap:.6rem;align-items:center;margin-top:1rem;cursor:pointer}
+.switch input{appearance:none;width:1.9rem;height:1.05rem;border-radius:99px;background:#8f8f8f;position:relative;cursor:pointer}
+.switch input::after{content:"";position:absolute;inset:.13rem auto .13rem .14rem;width:.79rem;border-radius:50%;background:#fff;transition:translate .15s}
+.switch input:checked{background:#0b6b45}.switch input:checked::after{translate:.84rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.9rem,1fr));margin-bottom:1.9rem;padding:1px 0 0 1px}
+.grid button{border:1px solid #d9d9d9;margin:-1px 0 0 -1px;height:2.95rem;font-size:1.65rem;line-height:1;overflow:hidden;padding:.25rem 0 0}
+.grid button:hover{background:#8edb5c}.grid button[aria-pressed=true]{background:#f56f0b;color:#1d0b00;position:relative}
+.ot{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16.4rem),1fr));gap:1.7rem 1.3rem}
+.ot button{width:100%;height:9rem;border:1px solid #cfcfcf;border-radius:.35rem;font-size:3.1rem;line-height:1.1;padding:.5rem;font-weight:700;overflow:hidden}
+.ot button:hover{border-color:#053a26}
+.ot h3 span{color:#6b6b6b;font-weight:400}
+.ot .state{font-feature-settings:"calt" 0;font-size:.86rem;color:#505050;margin-top:.45rem;display:block}
+.ot [aria-pressed=true]{background:#ffe22e;color:#1d0b00;border-color:#ffe22e}
+.intro{max-width:62ch;margin-bottom:1.8rem;color:#505050}
+.sub{margin:2.6rem 0 .8rem}.code{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr));padding:1px 0 0 1px}.code div{border:1px solid #d9d9d9;margin:-1px 0 0 -1px;padding:.9rem .4rem .6rem;text-align:center}.code b{display:block;font-size:1.9rem;line-height:1.2;font-weight:600}.code small{color:#6b6b6b;font-feature-settings:"calt" 0,"liga" 0;font-size:.85rem}
+.snippet{background:#1a1b26;color:#c0caf5;border-radius:1.25rem;padding:1.4rem 1.6rem;margin-top:1.6rem;overflow-x:auto;font-size:1.3rem;line-height:1.7}.snippet code{font-family:Manguito}
+.about{background:#f56f0b;color:#1d0b00}.about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:2rem 4rem;align-items:center}
+.about img{width:min(100%,22rem)}.about p+p{margin-top:.9rem}
+@media(max-width:800px){.tools,.map,.about .wrap{grid-template-columns:1fr}.side{position:static}.title{align-items:center}h1{font-size:2rem}.map .side{display:grid;gap:.5rem}.big{max-width:16.7rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.switch input::after{transition:none}}
+</style>
+<header>
+  <div class="wrap title"><div><h1>Manguito</h1><p>Diseñada por Daniel Hernández. De ManguitoDev.</p></div><a class="get" href="Manguito.zip" download>Descargar familia</a></div>
+  <nav aria-label="Secciones"><div class="wrap"><a href="#fuentes">Fuentes</a><a href="#acerca">Acerca de</a><a href="#mapa">Mapa de glifos</a><a href="#opentype">Funciones OpenType</a></div></nav>
+</header>
+<main>
+<section id="fuentes"><div class="wrap">
+  <h2>Fuentes</h2>
+  <div class="tools">
+    <div><label for="sample">Texto de muestra</label><select id="sample"></select></div>
+    <div><label for="own">Tu propio texto</label><input id="own" type="text" placeholder="Escribe algo…" autocomplete="off"></div>
+    <div><label for="size">Tamaño: <output id="px">36</output></label><input id="size" type="range" min="14" max="120" value="36"></div>
+  </div>
+  <div class="cards" id="cards"></div>
+</div></section>
+<section id="acerca" class="about"><div class="wrap">
+  <img src="../logo/svg/solid.svg" alt="Logo de ManguitoDev: la palabra Dev con una hoja sobre la D">
+  <div><h2>Acerca de</h2><p>Manguito nace de tres letras: la D, la e y la v del logo. De ahí salen sus reglas: minúsculas pequeñas junto a las mayúsculas, puntas que son círculos perfectos y letras hechas de círculos, con palos que crecen de ellos. Las esquinas son suaves, como las de la D.</p><p>En el peso Black, esas tres letras son exactamente las del logo. Cuando escribes Dev, la D recupera su hoja. La Q es Manguibot de lado: su cola es la punta del mango. La a, la l y la t terminan en un rabito.</p></div>
+</div></section>
+<section id="mapa"><div class="wrap">
+  <h2>Mapa de glifos</h2>
+  <div class="map">
+    <div class="side">
+      <div><label for="weight">Elige el peso</label><select id="weight"></select></div>
+      <div class="big" id="big">
+        <svg viewBox="0 0 1000 850" role="img" aria-labelledby="who"><title id="who"></title><g id="lines"></g><text id="glyph" x="500" y="610" font-size="640"></text></svg>
+        <div class="info"><dl><dt>Unicode</dt><dd id="uni"></dd><dt>HTML</dt><dd id="html"></dd></dl><button id="copy" type="button">Copiar</button></div>
+      </div>
+      <label class="switch"><input id="metrics" type="checkbox"> Mostrar medidas</label>
+    </div>
+    <div id="groups"></div>
+  </div>
+</div></section>
+<section id="opentype"><div class="wrap">
+  <h2>Funciones OpenType</h2>
+  <p class="intro">Toca una tarjeta para apagar o encender la función y ver qué cambia.</p>
+  <div class="ot" id="ot"></div>
+  <h3 class="sub">Todas las ligaduras de código</h3>
+  <div class="code" id="code"></div>
+  <pre class="snippet"><code>const dev = (idea) =&gt; idea !== null &amp;&amp; idea.length &gt;= 1 ? build(idea) : &lt;Mango /&gt;;
+if (a === b || c != d) i++; // 1920x1080 -&gt; listo
+www.manguito-dev.com &lt;-&gt; ñandú |&gt; pingüino</code></pre>
+</div></section>
+</main>
+<script>
+const WEIGHTS=[["ExtraLight",200],["Light",300],["Regular",400],["Medium",500],["SemiBold",600],["Bold",700],["ExtraBold",800],["Black",900]];
+const GROUPS=/*GROUPS*/;
+const SAMPLES=["El veloz murciélago hindú comía feliz cardillo y kiwi","El pingüino Wenceslao hizo kilómetros bajo exhaustiva lluvia","¿Dónde está el ñandú? ¡Aquí, señora!","Soy Dev y hago apps en Caracas","ABCDEFGHIJKLMNÑOPQRSTUVWXYZ","abcdefghijklmnñopqrstuvwxyz","0123456789 ¿?¡! & @ « » % * # $ £ € ¢ / ( ) [ ] { } ® ©","Bs. 1.250,00 o $ 34,90"];
+const FEATURES=[
+["La hoja de Dev","calt","Dev",1,"Solo cuando la palabra es Dev"],
+["Ligaduras de código","calt","=> != ->",1,"Flechas, comparaciones y signos dobles"],
+["Operadores lógicos","calt","!a && b",1,"&& es AND, || es OR, ^^ es XOR y ! antes de una palabra es NOT"],
+["¿ y ¡ ante mayúscula","calt","¿Qué ¡Ya",1,"Suben para alinearse con la mayúscula"],
+["Signos para mayúsculas","case","«SÍ-NO»",0,"Comillas, guiones y ¡¿ a la altura de las mayúsculas"],
+["Cifras de igual ancho","tnum","11,90<br>48,05",0,"Para precios y tablas"],
+["Fracciones","frac","1/2 5/8",0,"Cualquier número con barra"],
+["Ordinales","ordn","1a 2o",0,"1ª, 2º"],
+["Superíndice","sups","m2 x3",0,"Números arriba"],
+["Subíndice","subs","H2O CO2",0,"Números abajo"],
+["Espaciado","kern","AVo Ty LT",1,"Ajusta el hueco entre dos letras"]];
+const $=(id)=>document.getElementById(id),make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+SAMPLES.forEach((s)=>$("sample").append(make("option",{textContent:s})));
+for(const [name,w] of WEIGHTS){
+  const p=make("p");p.style.fontWeight=w;
+  $("cards").append(make("article",{className:"card"},make("h3",{textContent:`Manguito ${name}`}),p,make("a",{href:`otf/Manguito-${name}.otf`,download:`Manguito-${name}.otf`,textContent:"Descargar"})));
+  $("weight").append(make("option",{textContent:`Manguito ${name}`,value:w,selected:w===900}));
+}
+const show=()=>{for(const p of document.querySelectorAll(".card p")){p.textContent=$("own").value||$("sample").value;p.style.fontSize=$("size").value+"px"}$("px").textContent=$("size").value};
+$("sample").oninput=()=>{$("own").value="";show()};$("own").oninput=$("size").oninput=show;show();
+const SVG="http://www.w3.org/2000/svg";
+for(const [label,h] of [["Ascendente",716],["Mayúscula",700],["Altura x",440],["Base",0],["Descendente",-186]]){
+  const y=610-h*.64,l=document.createElementNS(SVG,"line"),t=document.createElementNS(SVG,"text");
+  for(const [k,v] of Object.entries({x1:0,x2:1000,y1:y,y2:y,class:"m"}))l.setAttribute(k,v);
+  for(const [k,v] of Object.entries({x:14,y:y+(h===700?32:-8),class:"n"}))t.setAttribute(k,v);
+  t.textContent=label;$("lines").append(l,t);
+}
+let now;
+const pick=(b)=>{now?.setAttribute("aria-pressed","false");now=b;b.setAttribute("aria-pressed","true");const c=b.textContent,n=c.codePointAt(0);$("glyph").textContent=c;$("uni").textContent="U+"+n.toString(16).toUpperCase().padStart(4,"0");$("html").textContent=`&#${n};`;$("who").textContent=`Glifo ${c}`};
+for(const [title,chars] of GROUPS){
+  const g=make("div",{className:"grid"});
+  for(const c of chars)g.append(make("button",{type:"button",textContent:c,ariaPressed:"false",ariaLabel:`${c} U+${c.codePointAt(0).toString(16).toUpperCase()}`,onclick:(e)=>pick(e.currentTarget)}));
+  $("groups").append(make("h3",{textContent:title}),g);
+}
+pick(document.querySelector(".grid button:nth-child(4)"));
+const weigh=()=>{$("groups").style.fontWeight=$("glyph").style.fontWeight=$("weight").value;for(const h of $("groups").querySelectorAll("h3"))h.style.fontWeight=500};
+$("weight").oninput=weigh;weigh();
+$("metrics").oninput=(e)=>$("big").classList.toggle("metrics",e.target.checked);
+$("copy").onclick=async()=>{await navigator.clipboard.writeText(now.textContent);$("copy").textContent="Copiado";setTimeout(()=>{$("copy").textContent="Copiar"},1500)};
+for(const [name,tag,sample,natural,note] of FEATURES){
+  const b=make("button",{type:"button",innerHTML:sample}),state=make("span",{className:"state"});
+  const set=(on)=>{b.setAttribute("aria-pressed",on);b.style.fontFeatureSettings=`"${tag}" ${on?1:0}`;state.textContent=`${on?"Encendida":"Apagada"} · ${note}`};
+  b.onclick=()=>set(b.getAttribute("aria-pressed")!=="true");
+  set(true);
+  $("ot").append(make("div",{},make("h3",{},name+" ",make("span",{textContent:`${tag}${natural?" · siempre activa":""}`})),b,state));
+}
+for(const c of ["->","-->","<-","<--","<->","=>","==>","<==","<=>","~>","==","===","!=","!==","<=",">=",":=","::","...","++","--","---","**","***","&&","||","^^","!a","??","?.","|>","<|","<<",">>","//","///","/*","*/","</","/>","</>","<>","www","16x9"])$("code").append(make("div",{},make("b",{textContent:c}),make("small",{textContent:c})));
+const links=[...document.querySelectorAll("nav a")],spots=links.map((a)=>document.querySelector(a.hash));
+const watch=new IntersectionObserver((seen)=>{for(const s of seen)if(s.isIntersecting)links.forEach((a)=>a.setAttribute("aria-current",a.hash==="#"+s.target.id))},{rootMargin:"-25% 0px -70% 0px"});
+spots.forEach((s)=>watch.observe(s));
+</script>
+</html>
