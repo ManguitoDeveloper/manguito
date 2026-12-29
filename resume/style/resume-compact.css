@@ -1,0 +1,5 @@
+@page { margin: .45in .55in .4in; @bottom-right { content: none; } }
+body { font-size: 11.6px; line-height: 1.36; }
+header { margin-bottom: 11px; } header img { width: 42px; } h1 { font-size: 27px; } .headerInfo ul { font-size: 11px; }
+h2 { margin: 11px 0 5px; padding-bottom: 3px; font-size: 16px; } h3 { margin: 7px 0 2px; font-size: 13px; } .dates { font-size: 11px; }
+ul { margin-bottom: 2px; } li { margin-bottom: 1px; }

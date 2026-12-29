@@ -1,0 +1,8 @@
+packages:
+  - brandbook
+  - design-system
+  - landing
+  - manguibot/demo
+  - manguibot/source/hero
+allowBuilds:
+  esbuild: true

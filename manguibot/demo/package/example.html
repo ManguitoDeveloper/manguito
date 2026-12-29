@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascot example</title>
+<style>body { margin: 0; font: 16px system-ui; background: #ececec; color: #2b2b2b } #mascot { height: 60vh; min-height: 320px } p, form { text-align: center; margin: 12px } button { font: inherit; padding: 10px 16px; margin: 4px; border: 0; border-radius: 10px; background: #ffb31a; color: #2b1a00; cursor: pointer } .tall { height: 60vh }</style>
+<div id="mascot"></div>
+<p id="note">Loading...</p>
+<form></form>
+<div class="tall"></div>
+<script type="module">
+  import { mountMascot } from "./mascot.standalone.js";
+  const note = document.querySelector("#note");
+  try {
+    const mascot = window.mascot = await mountMascot(document.querySelector("#mascot"), { onState: (s) => { note.textContent = s; } });
+    note.textContent = mascot.state;
+    for (const name of ["loading", "success", "error", "thanks", "neutral"]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.onclick = () => mascot.play(name);
+      document.querySelector("form").append(b);
+    }
+  } catch (e) { note.textContent = e.message; }
+</script>
+</html>

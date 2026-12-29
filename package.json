@@ -1,0 +1,22 @@
+{
+  "name": "manguito",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "pnpm -C manguibot/source/hero build && pnpm -C manguibot/demo build && pnpm -C landing build && pnpm -C design-system build && pnpm -C brandbook build",
+    "check": "pnpm -C design-system check"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "three": "~0.188.0"
+  }
+}
