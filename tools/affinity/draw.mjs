@@ -1,8 +1,15 @@
 // Draws in the open Affinity: one artboard per name, then curves and pictures on them. boards: [[name, x, y]], all w x h, or [[name, x, y, w, h]] when each has its own size. They go in a new document, or in the open one whose title is given; clear empties that one first. save only works for a document that already has a file.
+import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { affinity } from "./client.mjs";
+
+export function openFile(file, { background = false } = {}) {
+  if (process.platform === "win32") return execFileSync("cmd", ["/c", "start", "", file]);
+  if (process.platform === "darwin") return execFileSync("open", [...(background ? ["-g"] : []), "-a", "Affinity", file]);
+  return execFileSync("xdg-open", [file]);
+}
 
 export async function draw(boards, w, h, title, clear, dpi = 72) {
 const app = await affinity();
@@ -26,21 +33,19 @@ const shapes = (board, ox, oy, items, inside) => app.run(`${START(board, inside)
 const {ContainerNodeDefinition,PolyCurveNodeDefinition}=require('/nodes.js');const {CurveBuilder,PolyCurve,Transform}=require('/geometry.js');
 const {FillDescriptor,GradientFill,GradientFillType,BlendMode}=require('/fills.js');const {Colour,Gradient}=require('/colours.js');const {LineStyleDescriptor}=require('/linestyle.js');
 const OX=${ox},OY=${oy},none=FillDescriptor.createNone(),ink=([r,g,b,alpha])=>Colour.createRGBA8({r,g,b,alpha});
-const fade=({stops,from:[x,y],to:[u,v]})=>{const l=Math.hypot(u-x,v-y);return FillDescriptor.create(GradientFill.create(Gradient.create(stops.map(([position,c])=>({colour:ink(c),position}))),GradientFillType.Linear),false,Transform.createTranslate(x+OX,y+OY).multiply(Transform.createRotate(Math.atan2(v-y,u-x))).multiply(Transform.createScale(l,l)),BlendMode.Normal,false);};
+const fade=({stops,from:[x,y],to:[u,v],toY,ry,radial,gradient})=>{const l=Math.hypot(u-x,v-y)||1,ly=toY?Math.hypot(toY[0]-x,toY[1]-y)||1:ry||l,isRadial=radial||gradient==='radial',kind=isRadial&&Math.abs(ly-l)>1e-3?(GradientFillType.Elliptical??GradientFillType.Radial??GradientFillType.Linear):isRadial?(GradientFillType.Radial??GradientFillType.Elliptical??GradientFillType.Linear):GradientFillType.Linear;return FillDescriptor.create(GradientFill.create(Gradient.create(stops.map(([position,c])=>({colour:ink(c),position}))),kind),false,Transform.createTranslate(x+OX,y+OY).multiply(Transform.createRotate(Math.atan2(v-y,u-x))).multiply(Transform.createScale(l,ly)),BlendMode.Normal,false);};
 const node=(s)=>{
   const all=PolyCurve.create();
-  for(const part of s.d.split('Z')){
-    if(!part.trim())continue;
-    let c=null;
-    for(const [,op,args] of part.matchAll(/([MLC])([^MLC]*)/g)){
-      const n=(args.match(/-?[\\d.]+(?:e-?\\d+)?/g)||[]).map((v,k)=>+v+(k%2?OY:OX));
-      if(op==='M')c=CurveBuilder.create().beginXY(n[0],n[1]);
-      else if(op==='C')for(let k=0;k<n.length;k+=6)c.addBezierXY(n[k],n[k+1],n[k+2],n[k+3],n[k+4],n[k+5]);
-      else for(let k=0;k<n.length;k+=2)c.lineToXY(n[k],n[k+1]);
-    }
-    if(!s.open)c.close();
-    all.addCurve(c.createCurve());
+  let c=null;
+  const push=(close)=>{if(!c)return;if(close)c.close();all.addCurve(c.createCurve());c=null;};
+  for(const [,op,args] of s.d.matchAll(/([MLCZ])([^MLCZ]*)/g)){
+    if(op==='Z'){push(!s.open);continue;}
+    const n=(args.match(/-?[\\d.]+(?:e-?\\d+)?/g)||[]).map((v,k)=>+v+(k%2?OY:OX));
+    if(op==='M'){push(!s.open);c=CurveBuilder.create().beginXY(n[0],n[1]);for(let k=2;k<n.length;k+=2)c.lineToXY(n[k],n[k+1]);}
+    else if(op==='C')for(let k=0;k<n.length;k+=6)c.addBezierXY(n[k],n[k+1],n[k+2],n[k+3],n[k+4],n[k+5]);
+    else for(let k=0;k<n.length;k+=2)c.lineToXY(n[k],n[k+1]);
   }
+  push(!s.open);
   const def=PolyCurveNodeDefinition.create(all,s.stops?fade(s):s.fill?FillDescriptor.createSolid(ink(s.fill)):none,s.stroke?FillDescriptor.createSolid(ink(s.stroke)):none,LineStyleDescriptor.createDefault(s.line||0),none);
   def.userDescription=s.name;return def;
 };
@@ -82,9 +87,10 @@ const fill = async (board, x, y, items) => {
 
 /** Saves on the Desktop and closes. Affinity sometimes closes without answering, so a finished file there counts as an answer. */
 const saveNew = async (name) => {
-  const file = join(homedir(), "Desktop", name), size = () => (existsSync(file) ? statSync(file).size : 0);
+  const desktop = (await app.run("console.log(require('/application.js').app.userDesktopPath)")).trim() || join(homedir(), "Desktop");
+  const file = join(desktop, name), size = () => (existsSync(file) ? statSync(file).size : 0);
   if (size()) throw new Error(`${file} is already there: move it away first`);
-  const answer = app.run(`${START("")}const path=require('/application.js').app.userDesktopPath+'/'+${JSON.stringify(name)};doc.saveAs(path);console.log(path);doc.close();`);
+  const answer = app.run(`${START("")}const path=${JSON.stringify(file)};doc.saveAs(path);console.log(path);doc.close();`);
   const seen = async () => { for (let before = -1, same = 0; same < 8; await new Promise((r) => setTimeout(r, 1000))) { const now = size(); same = now && now === before ? same + 1 : 0; before = now; } return file; };
   return Promise.race([answer, seen()]);
 };

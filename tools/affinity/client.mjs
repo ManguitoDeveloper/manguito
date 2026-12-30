@@ -1,25 +1,35 @@
 import http from "node:http";
 
-const AT = { host: "::1", port: 6767 };
+const PORT = Number(process.env.AFFINITY_PORT ?? 6767);
+const HOSTS = process.env.AFFINITY_HOST ? [process.env.AFFINITY_HOST] : ["127.0.0.1", "::1"];
 
-/** Runs scripts inside the open Affinity through its own local MCP server. */
 export async function affinity() {
   const waiting = new Map();
-  let path, text = "", last = 0;
+  let at, path, text = "", last = 0;
+  const connect = (host) => new Promise((done, fail) => {
+    let settled = false;
+    const stop = (err) => { if (!settled) { settled = true; fail(err); } };
+    http.get({ host, port: PORT, path: "/sse" }, (res) => {
+      if (res.statusCode && res.statusCode >= 400) { res.resume(); return stop(new Error(`HTTP ${res.statusCode}`)); }
+      res.setEncoding("utf8").on("data", (part) => {
+        text += part.replace(/\r/g, "");
+        for (let cut; (cut = text.indexOf("\n\n")) >= 0;) {
+          const event = text.slice(0, cut);
+          text = text.slice(cut + 2);
+          const data = event.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("\n");
+          if (/event: endpoint/.test(event)) { path = data; if (!settled) { settled = true; done(); } }
+          else if (data) { const m = JSON.parse(data); waiting.get(m.id)?.(m); waiting.delete(m.id); }
+        }
+      }).on("error", stop);
+    }).on("error", stop);
+  });
+  for (const host of HOSTS) {
+    try { await connect(host); at = { host, port: PORT }; break; } catch {}
+  }
+  if (!at) throw new Error("Affinity is not answering: open it and turn on its MCP server");
   const post = (message) => new Promise((done, fail) => {
     const body = JSON.stringify(message);
-    http.request({ ...AT, path, method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } }, (res) => res.resume().on("end", done)).on("error", fail).end(body);
-  });
-  await new Promise((done, fail) => {
-    http.get({ ...AT, path: "/sse" }, (res) => res.setEncoding("utf8").on("data", (part) => {
-      text += part.replace(/\r/g, "");
-      for (let cut; (cut = text.indexOf("\n\n")) >= 0;) {
-        const event = text.slice(0, cut);
-        text = text.slice(cut + 2);
-        const data = event.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("\n");
-        if (/event: endpoint/.test(event)) { path = data; done(); } else if (data) { const m = JSON.parse(data); waiting.get(m.id)?.(m); waiting.delete(m.id); }
-      }
-    })).on("error", () => fail(new Error("Affinity is not answering: open it and turn on its MCP server")));
+    http.request({ ...at, path, method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } }, (res) => res.resume().on("end", done)).on("error", fail).end(body);
   });
   const ask = (method, params) => new Promise((done, fail) => { waiting.set(++last, done); post({ jsonrpc: "2.0", id: last, method, params }).catch(fail); });
   const tool = async (name, args) => (await ask("tools/call", { name, arguments: args })).result;

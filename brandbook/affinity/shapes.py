@@ -5,6 +5,7 @@ import html
 import io
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -22,14 +23,45 @@ from fontTools.ttLib import TTFont
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageChops, ImageDraw
 from fontTools.pens.basePen import decomposeQuadraticSegment
-from pathops import LineCap, LineJoin, Path as Path_
+from pathops import LineCap, LineJoin, Path as Path_, PathOp, op as path_op
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/affinity"))
+from svg_curves import path_from_d, path_to_d, svg_to_curves
+
+def _chrome():
+    if env := os.environ.get("CHROME"):
+        return env
+    if sys.platform == "win32":
+        for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            root = os.environ.get(key)
+            if root and (path := Path(root) / "Google/Chrome/Application/chrome.exe").exists():
+                return str(path)
+        return r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if sys.platform == "darwin":
+        return "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    return "google-chrome"
+
+
+def _georgia():
+    if sys.platform == "win32":
+        return Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts/georgiab.ttf"
+    return Path("/System/Library/Fonts/Supplemental/Georgia Bold.ttf")
+
 
 HOME = Path(__file__).resolve().parent.parent
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+MM = 96.0 / 25.4
+AIR_MM = 7.0
+BOT_STICKERS = {
+    "wave": ("assets/mascot/big-wave.webp", 45.5),
+    "phone": ("assets/mascot/holds-phone.webp", 36.0),
+    "thumbs-up": ("assets/mascot/thumbsup.webp", 43.5),
+    "salute": ("assets/mascot/salute.webp", 41.5),
+}
+CHROME = _chrome()
 NAMES = {200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black"}
 K = 0.5522847
 PLACES = {"logo/": "../brand/logo/svg/", "patterns/png/": "../brand/patterns/png/", "patterns/": "../brand/patterns/svg/", "assets/mockups/": "mockups/"}
-OTHERS = {"Manguito Hand": HOME.parent / "brand/font/hand/ManguitoHand.ttf", "Nunito Sans": HOME / "assets/fonts/NunitoSans.woff2", "Maple Mono": HOME / "assets/fonts/MapleMono-Medium.woff2", "Georgia": Path("/System/Library/Fonts/Supplemental/Georgia Bold.ttf")}
+OTHERS = {"Manguito Hand": HOME.parent / "brand/font/hand/ManguitoHand.ttf", "Nunito Sans": HOME / "assets/fonts/NunitoSans.woff2", "Maple Mono": HOME / "assets/fonts/MapleMono-Medium.woff2", "Georgia": _georgia()}
 
 
 def place(file):
@@ -237,79 +269,74 @@ def written(path):
     return "".join(out)
 
 
-def art(text, at, ink):
-    """A coloured drawing as shapes: fades, lines with round ends, see-through parts and grounds of dots. None when it has a mask, a clip or text."""
-    root = ET.fromstring(text)
-    tag = lambda e: e.tag.split("}")[-1]
-    if any(tag(e) in ("mask", "clipPath", "use", "text", "image", "filter") for e in root.iter()):
-        return None
-    left, top, wide, high = map(float, root.get("viewBox").split())
-    k = max(at[2] / wide, at[3] / high)
-    marks, out = {e.get("id"): e for e in root.iter() if e.get("id")}, []
+@lru_cache(None)
+def _pattern_tile(stem):
+    root = ET.parse(HOME / place(f"patterns/{stem}.svg")).getroot()
+    vb = [float(v) for v in root.get("viewBox").split()]
+    shapes = svg_to_curves(root, matrix=(1.0, 0.0, 0.0, 1.0, -vb[0], -vb[1]), simplify=(stem in ("icons", "words"))) or []
+    indexed = []
+    for s in shapes:
+        subpaths = []
+        for part in re.findall(r"M[^M]+", s["d"]):
+            nums = [float(n) for n in re.findall(r"-?[\d.]+(?:e-?\d+)?", part)]
+            if len(nums) < 4:
+                continue
+            xs, ys = nums[0::2], nums[1::2]
+            subpaths.append((min(xs), min(ys), max(xs), max(ys), part))
+        if not subpaths:
+            continue
+        bx0 = min(sp[0] for sp in subpaths)
+        by0 = min(sp[1] for sp in subpaths)
+        bx1 = max(sp[2] for sp in subpaths)
+        by1 = max(sp[3] for sp in subpaths)
+        indexed.append((bx0, by0, bx1, by1, subpaths, {k: v for k, v in s.items() if k != "d"}))
+    return vb[2], vb[3], indexed
 
-    def part(value): return float(value[:-1]) / 100 if str(value).endswith("%") else float(value)
 
-    def solid(c, see):
-        if c == "currentColor" or c.startswith("rgb"):
-            r, g, b, a = color(ink if c == "currentColor" else c)
-            return [r, g, b, round(a * see)]
-        c = c if c.startswith("#") else {"white": "#fff", "black": "#000"}[c]
-        c = "".join(x * 2 for x in c[1:]) if len(c) == 4 else c[1:]
-        return [*bytes.fromhex(c), round(255 * see)]
+def _transform_d(d, k, tx, ty):
+    def repl(m):
+        op, rest = m.group(1), m.group(2)
+        if op == "Z":
+            return "Z"
+        nums = [float(n) for n in re.findall(r"-?[\d.]+(?:e-?\d+)?", rest)]
+        return op + " ".join(f"{nums[j] * k + tx:.2f} {nums[j + 1] * k + ty:.2f}" for j in range(0, len(nums) - 1, 2))
 
-    def add(name, path, paint, see, m):
-        if not len(list(path.segments)):
-            return
-        shape = {"name": name, "d": written(path)}
-        if paint.startswith("url"):
-            e = marks[paint[5:-1]]
-            if tag(e) == "pattern":
-                dot, step = next(c for c in e if tag(c) == "circle"), float(e.get("width"))
-                x0, y0, x1, y1 = path.bounds
-                back = (m[3] / (z := m[0] * m[3] - m[1] * m[2]), -m[1] / z, -m[2] / z, m[0] / z)
-                spot = [(back[0] * (x - m[4]) + back[2] * (y - m[5]), back[1] * (x - m[4]) + back[3] * (y - m[5])) for x in (x0, x1) for y in (y0, y1)]
-                dots, r_, ox, oy = Path_(), float(dot.get("r")), float(e.get("x", 0)) + float(dot.get("cx")), float(e.get("y", 0)) + float(dot.get("cy"))
-                for i in range(math.floor((min(p[0] for p in spot) - ox) / step), math.ceil((max(p[0] for p in spot) - ox) / step) + 1):
-                    for j in range(math.floor((min(p[1] for p in spot) - oy) / step), math.ceil((max(p[1] for p in spot) - oy) / step) + 1):
-                        c = put(m, ox + i * step, oy + j * step)
-                        if path.contains(c):
-                            parse_path(outline(box(c[0] - r_ * m[0], c[1] - r_ * m[0], 2 * r_ * m[0], 2 * r_ * m[0], r_ * m[0]), (1, 0, 0, 1, 0, 0)), dots.getPen())
-                return add(name + " dots", dots, dot.get("fill"), see, m)
-            if e.get("gradientUnits") == "userSpaceOnUse":
-                ends = [put(m, float(e.get(a, 0)), float(e.get(b, 0))) for a, b in (("x1", "y1"), ("x2", "y2"))]
-            else:
-                x0, y0, x1, y1 = path.bounds
-                ends = [(x0 + (x1 - x0) * part(e.get(a, d_)), y0 + (y1 - y0) * part(e.get(b, 0))) for a, b, d_ in (("x1", "y1", 0), ("x2", "y2", 1))]
-            shape |= {"from": ends[0], "to": ends[1], "stops": [[part(c.get("offset", 0)), solid(c.get("stop-color"), see)] for c in e]}
-        else:
-            shape["fill"] = solid(paint, see)
+    return re.sub(r"([MLCZ])([^MLCZ]*)", repl, d)
+
+
+def _place_tile(stem, k, tx, ty, clip_rect, clip_name):
+    _, _, indexed = _pattern_tile(stem)
+    cx0, cy0, cx1, cy1 = clip_rect
+    lx0, ly0, lx1, ly1 = (cx0 - tx) / k, (cy0 - ty) / k, (cx1 - tx) / k, (cy1 - ty) / k
+    out = []
+    for bx0, by0, bx1, by1, subpaths, meta in indexed:
+        if bx1 < lx0 or bx0 > lx1 or by1 < ly0 or by0 > ly1:
+            continue
+        kept = [part for x0, y0, x1, y1, part in subpaths if x1 >= lx0 and x0 <= lx1 and y1 >= ly0 and y0 <= ly1]
+        if not kept:
+            continue
+        shape = {**meta, "d": _transform_d("".join(kept), k, tx, ty), "inside": clip_name}
+        if "from" in shape:
+            shape["from"] = [shape["from"][0] * k + tx, shape["from"][1] * k + ty]
+            shape["to"] = [shape["to"][0] * k + tx, shape["to"][1] * k + ty]
         out.append(shape)
+    return out
 
-    def walk(e, m, had):
-        if tag(e) in ("defs", "pattern", "linearGradient"):
-            return
-        m, has = mul(m, moves(e.get("transform"))), had | {a: e.get(a) for a in ("fill", "stroke", "stroke-width") if e.get(a)}
-        has["see"] = had["see"] * float(e.get("opacity", 1))
-        n, d = lambda a: float(e.get(a, 0)), ""
-        if tag(e) == "path":
-            d = e.get("d")
-        elif tag(e) == "rect":
-            d = box(n("x"), n("y"), n("width"), n("height"), n("rx"))
-        elif tag(e) == "circle":
-            d = box(n("cx") - n("r"), n("cy") - n("r"), 2 * n("r"), 2 * n("r"), n("r"))
-        if d:
-            path = pen_of(d, m)
-            if has["fill"] != "none":
-                add(tag(e).title(), path, has["fill"], has["see"], m)
-            if has["stroke"] != "none":
-                line = pen_of(d, m)
-                line.stroke(float(has["stroke-width"]) * math.hypot(m[0], m[1]), LineCap.ROUND_CAP, LineJoin.ROUND_JOIN, 4)
-                line.convertConicsToQuads()
-                add("Line", line, has["stroke"], has["see"], m)
-        for child in e:
-            walk(child, m, has)
 
-    walk(root, (k, 0, 0, k, at[0] + at[2] / 2 - (left + wide / 2) * k, at[1] + at[3] / 2 - (top + high / 2) * k), {"fill": "#000", "stroke": "none", "stroke-width": "1", "see": 1})
+def _tile_pattern(stem, origin_x, origin_y, size, offset, clip_rect, clip_name):
+    tw, th, _ = _pattern_tile(stem)
+    k = size / tw
+    tile_w, tile_h = tw * k, th * k
+    ox, oy = offset
+    cx0, cy0, cx1, cy1 = clip_rect
+    first_col = math.floor((cx0 - origin_x - ox) / tile_w)
+    last_col = math.floor((cx1 - origin_x - ox - 1e-6) / tile_w)
+    first_row = math.floor((cy0 - origin_y - oy) / tile_h)
+    last_row = math.floor((cy1 - origin_y - oy - 1e-6) / tile_h)
+    out = []
+    for col in range(first_col, last_col + 1):
+        for row in range(first_row, last_row + 1):
+            out.extend(_place_tile(stem, k, origin_x + ox + col * tile_w, origin_y + oy + row * tile_h, clip_rect, clip_name))
     return out
 
 
@@ -317,7 +344,7 @@ def shot(page, i, more=24):
     """The part of a page that cannot be shapes, photographed alone at three times its size."""
     probe = Path(tempfile.mkdtemp(prefix="brandbook-"))
     hide = f"<style>html,body,body *{{visibility:hidden!important}}.only,.only *{{visibility:visible!important}}html,body{{background:none!important}}</style><script>{{const e=document.querySelectorAll({json.dumps(i['tag'])})[{i['nth']}];e.classList.add('only');document.fonts.ready.then(()=>{{const all=document.createRange();all.selectNodeContents(e);const r=(e.matches('.word')?all:e).getBoundingClientRect();document.body.style.transform=`translate(${{{more}-r.left}}px,${{{more}-r.top}}px)`}})}}</script></body>"
-    (probe / "page.html").write_text(page.read_text().replace("</body>", hide))
+    (probe / "page.html").write_text(page.read_text(encoding="utf-8").replace("</body>", hide), encoding="utf-8")
     subprocess.run([CHROME, "--headless=new", "--no-first-run", "--hide-scrollbars", "--default-background-color=00000000", "--force-device-scale-factor=3", f"--user-data-dir={probe / 'chrome'}", f"--window-size={max(520, round(i['w'] + 2 * more))},{round(i['h'] + 2 * more)}", "--virtual-time-budget=4000", f"--screenshot={probe / 'shot.png'}", (probe / "page.html").as_uri()], capture_output=True)
     im = Image.open(probe / "shot.png").convert("RGBA")
     a, b, c, d = im.getchannel("A").point(lambda v: 255 if v > 2 else 0).getbbox()
@@ -352,8 +379,8 @@ def picture(file, x, y, w, h, round_=0, cover=False, start=False):
 def measured(page, root=None):
     """What Chrome says about every box, picture and line of text of a page."""
     probe = Path(tempfile.mkdtemp(prefix="brandbook-"))
-    (probe / "page.html").write_text(page.read_text().replace("</body>", f"<style>html{{scrollbar-width:none}}</style><script>window.ROOT = {json.dumps(root) if root else 'undefined'};{(HOME / 'affinity/measure.js').read_text()}</script></body>"))
-    dump = subprocess.run([CHROME, "--headless=new", "--no-first-run", "--hide-scrollbars", f"--user-data-dir={probe / 'chrome'}", "--window-size=1920,1080", "--virtual-time-budget=5000", "--dump-dom", (probe / "page.html").as_uri()], capture_output=True, text=True, timeout=50).stdout
+    (probe / "page.html").write_text(page.read_text(encoding="utf-8").replace("</body>", f"<style>html{{scrollbar-width:none}}</style><script>window.ROOT = {json.dumps(root) if root else 'undefined'};{(HOME / 'affinity/measure.js').read_text(encoding='utf-8')}</script></body>"), encoding="utf-8")
+    dump = subprocess.run([CHROME, "--headless=new", "--no-first-run", "--hide-scrollbars", f"--user-data-dir={probe / 'chrome'}", "--window-size=1920,1080", "--virtual-time-budget=5000", "--dump-dom", (probe / "page.html").as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=50).stdout
     found = re.search(r'<pre id="board">(.*?)</pre>', dump, re.S)
     if not found:
         sys.exit(f"{page.name} could not be measured: " + dump[-300:])
@@ -362,7 +389,7 @@ def measured(page, root=None):
 
 
 def placed(slide, page=HOME / "work/flat.html"):
-    out = []
+    out, clip_seq = [], 0
     for i in slide["items"]:
         kind, at = i["kind"], [i[k] for k in "xywh" if k in i]
         inside = {"inside": i["inside"]} if i.get("inside") else {}
@@ -370,6 +397,34 @@ def placed(slide, page=HOME / "work/flat.html"):
             d = letters(i)
             if d:
                 out.append({"name": i["string"][:60], "d": d, "fill": color(i["color"])})
+        elif kind == "word-letter":
+            d = letters(i)
+            if not d:
+                continue
+            glyph = path_from_d(d)
+            if i.get("pattern"):
+                clip_seq += 1
+                clip_name = f"Letter {i['string']} {clip_seq}"
+                out.append({"name": clip_name, "d": d})
+                gx0, gy0, gx1, gy1 = glyph.bounds
+                b = i["box"]
+                out.extend(_tile_pattern(i["pattern"], b["x"], b["y"], i["bgSize"], i["bgAt"], (gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1), clip_name))
+            else:
+                shape_path = glyph
+                if i.get("strokeWidth", 0) > 0:
+                    stroked = path_from_d(d)
+                    stroked.stroke(i["strokeWidth"], LineCap.ROUND_CAP, LineJoin.ROUND_JOIN, 4)
+                    stroked.convertConicsToQuads()
+                    shape_path = path_op(shape_path, stroked, PathOp.UNION, fix_winding=True)
+                if i.get("shadows"):
+                    base_path = shape_path
+                    acc = Path_()
+                    acc.addPath(base_path)
+                    for dx, dy in i["shadows"]:
+                        if dx or dy:
+                            acc = path_op(acc, base_path.transform(1, 0, 0, 1, dx, dy), PathOp.UNION, fix_winding=True)
+                    shape_path = acc
+                out.append({"name": f"Word {i['layer']} {i['string']}", "d": path_to_d(shape_path), "fill": color(i["color"])})
         elif kind == "box":
             shape = {"name": i["name"][:60], "d": "M" + "L".join(f"{at[0] + x} {at[1] + y}" for x, y in i["edge"]) + "Z" if "edge" in i else box(*at, i["round"], i.get("open", False), i.get("corners"))}
             out.append(shape | ({"stops": [[s, color(c)] for s, c in i["stops"]], "from": [at[0], at[1]], "to": [at[0] + at[2], at[1]]} if "stops" in i else {"fill": color(i["fill"])}))
@@ -387,17 +442,25 @@ def placed(slide, page=HOME / "work/flat.html"):
             k = at[2] / i.get("wide", 24)
             out.append({"name": i["name"], "group": [{"name": i["name"], "d": d, "fill": shade(f)} for d, f in drawing(i["svg"], (k, 0, 0, k, at[0], at[1]), color(i["fill"]))]})
         elif kind == "art":
-            shapes = art(i["svg"], at, i["ink"]) if i["svg"] else None
+            fit = "contain" if i.get("tag") == "img" else "cover"
+            shapes = svg_to_curves(i["svg"], at=at, ink=i["ink"], fit=fit) if i["svg"] else None
             out.append({"name": i["name"][:60]} | ({"group": shapes} if shapes else shot(page, i)))
-        elif kind == "tiles":  # a pattern goes in as a picture. Its shapes live in ../../affinity/manguito-patterns.af
+        elif kind == "tiles":
             x, y, w, h = at
-            tile_ = Image.open(HOME / place(f"patterns/png/{Path(i['file']).stem}.png")).convert("RGBA")
-            k = tile_.width / i["size"]
-            part, left, up = Image.new("RGBA", (round(w * k), round(h * k))), round(i["at"][0] * k) % tile_.width, round(i["at"][1] * k) % tile_.height
-            for px in range(left - tile_.width, part.width, tile_.width):
-                for py in range(up - tile_.height, part.height, tile_.height):
-                    part.paste(tile_, (px, py))
-            out.append({"name": i["name"], "at": at, "size": part.size, "pixels": base64.b64encode(part.tobytes()).decode()})
+            clip_seq += 1
+            clip_name = f"{i['name']} {clip_seq}"
+            out.append({"name": clip_name, "d": box(x, y, w, h, 0)})
+            out.extend(_tile_pattern(Path(i["file"]).stem, x, y, i["size"], i["at"], (x, y, x + w, y + h), clip_name))
+        elif i["file"].startswith("patterns/") and i["file"].endswith(".svg"):
+            x, y, w, h = at
+            stem = Path(i["file"]).stem
+            tw, th, _ = _pattern_tile(stem)
+            k = max(w / tw, h / th) if i.get("cover", False) else min(w / tw, h / th)
+            tx, ty = (x, y) if i.get("start", False) else (x + (w - tw * k) / 2, y + (h - th * k) / 2)
+            clip_seq += 1
+            clip_name = f"Pattern {stem} {clip_seq}"
+            out.append({"name": clip_name, "d": box(x, y, w, h, i.get("round", 0))} | inside)
+            out.extend(_place_tile(stem, k, tx, ty, (x, y, x + w, y + h), clip_name))
         elif i["file"].endswith(".svg") and not i["file"].startswith("patterns/"):
             turn = (1, 0, 0, 1, 0, 0)
             if "turn" in i:
@@ -409,36 +472,55 @@ def placed(slide, page=HOME / "work/flat.html"):
     return out
 
 
-if sys.argv[1:2] == ["pieces"]:  # pieces [set ...]: only those sets
-    wanted = sys.argv[2:]
-    sets = {}
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["pieces"]:
+        wanted = sys.argv[2:]
+        sets = {}
 
-    def piece(p):
-        page = HOME / "work/affinity" / p["file"]
-        one = measured(page, p["root"])[0]
-        return p["set"], {"id": p["id"], "w": one["w"], "h": one["h"], "items": placed(one, page)}
+        def piece(p):
+            page = HOME / "work/affinity" / p["file"]
+            one = measured(page, p["root"])[0]
+            return p["set"], {"id": p["id"], "w": one["w"], "h": one["h"], "items": placed(one, page)}
 
-    with ThreadPoolExecutor(4) as crew:
-        for name, board in crew.map(piece, [p for p in json.loads((HOME / "work/affinity/list.json").read_text()) if not wanted or p["set"] in wanted]):
-            sets.setdefault(name, []).append(board)
-    for f in sorted((HOME / "stickers/png").glob("*.png")) if "social" in sets else ():
-        im = Image.open(f)
-        w, h = im.width / 2, im.height / 2
-        sets["social"].append({"id": f"sticker {f.stem}", "w": w, "h": h, "items": [{"name": f"Sticker {f.stem}", **picture(f"stickers/png/{f.name}", 0, 0, w, h)}]})
-    for name in ("eyes", "crowd", "words", "icons", "crowd-front", "strip") if not wanted or "patterns" in wanted else ():
-        root = ET.parse(HOME / place(f"patterns/{name}.svg")).getroot()
-        w, h = map(float, root.get("viewBox").split()[2:])
-        defs, figures, items = [e for e in root if e.tag.endswith("}defs")], [e for e in root if not e.tag.endswith("}defs")], []
-        for i, one in enumerate(figures):
-            alone = ET.Element(root.tag, root.attrib)
-            alone.extend([*defs, one])
-            parts = art(ET.tostring(alone, encoding="unicode"), (0, 0, w, h), "rgb(0, 0, 0)")
-            items.append({"name": "Background" if i == 0 and one.tag.endswith("}rect") else f"Figure {i + 1}", "group": parts} if len(parts) > 1 else parts[0]) if parts else None
-        sets.setdefault("patterns", []).append({"id": name, "w": w, "h": h, "items": items})
-    for name, boards in sets.items():
-        (HOME / f"work/{name}.json").write_text(json.dumps(boards))
-        print(name, len(boards), "artboards,", sum(len(b["items"]) for b in boards), "pieces")
-else:
-    slides = [{"id": s["id"], "items": placed(s)} for s in measured(HOME / "work/flat.html")]
-    (HOME / "work/slides.jsonl").write_text("\n".join(map(json.dumps, slides)))
-    print(len(slides), "slides,", sum(len(s["items"]) for s in slides), "pieces")
+        with ThreadPoolExecutor(4) as crew:
+            for name, board in crew.map(piece, [p for p in json.loads((HOME / "work/affinity/list.json").read_text(encoding="utf-8")) if not wanted or p["set"] in wanted]):
+                sets.setdefault(name, []).append(board)
+        if "social" in sets:
+            cuts = json.loads((HOME / "work/cuts.json").read_text(encoding="utf-8"))
+            stk_scale = 3.0 * MM
+            for stem in sorted(cuts):
+                cut = cuts[stem]
+                w, h = cut["w"] * stk_scale, cut["h"] * stk_scale
+                if stem in BOT_STICKERS:
+                    mascot_file, wide_mm = BOT_STICKERS[stem]
+                    im = Image.open(HOME / mascot_file)
+                    backing_d = path_to_d(path_from_d(cut["d"], (stk_scale, 0.0, 0.0, stk_scale, 0.0, 0.0)))
+                    bot_w = wide_mm * stk_scale
+                    bot_h = bot_w * im.height / im.width
+                    items = [
+                        {"name": "Backing", "d": backing_d, "fill": [255, 255, 255, 255]},
+                        {"name": f"Manguibot {stem}", **picture(mascot_file, AIR_MM * stk_scale, AIR_MM * stk_scale, bot_w, bot_h)},
+                    ]
+                else:
+                    svg_text = (HOME / f"stickers/svg/{stem}.svg").read_text(encoding="utf-8")
+                    curves = svg_to_curves(svg_text, at=(0.0, 0.0, w, h)) or []
+                    items = [{"name": f"Sticker {stem}", "group": curves}] if curves else []
+                sets["social"].append({"id": f"sticker {stem}", "w": w, "h": h, "items": items})
+        for name in ("eyes", "crowd", "words", "icons", "crowd-front", "strip") if not wanted or "patterns" in wanted else ():
+            root = ET.parse(HOME / place(f"patterns/{name}.svg")).getroot()
+            w, h = map(float, root.get("viewBox").split()[2:])
+            defs, figures, items = [e for e in root if e.tag.endswith("}defs")], [e for e in root if not e.tag.endswith("}defs")], []
+            for i, one in enumerate(figures):
+                alone = ET.Element(root.tag, root.attrib)
+                alone.extend([*defs, one])
+                parts = svg_to_curves(alone, at=(0, 0, w, h), ink="rgb(0, 0, 0)", simplify=(name in ("icons", "words")))
+                if parts:
+                    items.append({"name": "Background" if i == 0 and one.tag.endswith("}rect") else f"Figure {i + 1}", "group": parts} if len(parts) > 1 else parts[0])
+            sets.setdefault("patterns", []).append({"id": name, "w": w, "h": h, "items": items})
+        for name, boards in sets.items():
+            (HOME / f"work/{name}.json").write_text(json.dumps(boards), encoding="utf-8")
+            print(name, len(boards), "artboards,", sum(len(b["items"]) for b in boards), "pieces")
+    else:
+        slides = [{"id": s["id"], "items": placed(s)} for s in measured(HOME / "work/flat.html")]
+        (HOME / "work/slides.jsonl").write_text("\n".join(map(json.dumps, slides)), encoding="utf-8")
+        print(len(slides), "slides,", sum(len(s["items"]) for s in slides), "pieces")

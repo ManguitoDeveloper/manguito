@@ -1,6 +1,8 @@
 // The stickers. Each one is its art plus a cut line worked out from the shape of the art: the same white all around, hollows closed and loose parts joined, so a blade can follow it.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { screen } from "./face.mjs";
-import { HAND, doc, him, icon, logo } from "./kit.mjs";
+import { BOOK, HAND, doc, him, icon, logo } from "./kit.mjs";
 
 export const EDGE = 2, AIR = 7;
 const INK = { cream: "#fffbe8", mango: "#f56f0b", sun: "#ffe22e", lime: "#8edb5c", forest: "#053a26", palm: "#0b6b45", bark: "#1d0b00", screen: "#1a1b26", moon: "#c0caf5", blue: "#7aa2f7", red: "#c2264b" };
@@ -66,6 +68,45 @@ const PAGE = `${STICKER}.leaf{position:relative;overflow:hidden;break-after:page
 export const sheet = (cuts) => doc("111mm 154mm", PAGE, `<div class="leaf" style="width:111mm;height:154mm;background:#053a26">${place(cuts, ON_SHEET, 3)}</div><div class="leaf" style="width:111mm;height:154mm">${svg(111, 154, knives(cuts, 3))}</div>`);
 export const sheetCut = (cuts) => svg(105, 148, knives(cuts, 0));
 export const oneCut = (cut) => svg(+cut.w.toFixed(2), +cut.h.toFixed(2), knife(cut.d));
+export const stickerSvg = ([, art, plate], cut) => {
+  if (art.includes('data-file="assets/mascot/')) return null;
+  const back = `<path d="${cut.d}" fill="#fff"/>${plate ? `<path d="${cut.plate}" fill="${INK[plate]}"/>` : ""}`;
+  const cutLayer = `<g id="cut-line" display="none">${knife(cut.d)}</g>`;
+  let artLayer = "";
+  if (art.includes('data-file="logo/')) {
+    const file = art.match(/data-file="logo\/([^"]+)"/)[1];
+    const wide = +art.match(/width:([\d.]+)mm/)[1];
+    const raw = readFileSync(join(BOOK, "../brand/logo/svg", file), "utf8");
+    const [vx, vy, vw] = raw.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+    const styleMatch = raw.match(/<svg[^>]*\sstyle="([^"]+)"/);
+    const styleAttr = styleMatch ? ` style="${styleMatch[1]}"` : "";
+    const inner = raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/\s+affinity:\w+="[^"]*"/g, "").trim();
+    const k = +(wide / vw).toFixed(6);
+    artLayer = `<g transform="translate(${AIR} ${AIR}) scale(${k}) translate(${-vx} ${-vy})"${styleAttr}>${inner}</g>`;
+  } else if (art.startsWith('<span class="thing"')) {
+    const size = +art.match(/width:([\d.]+)mm/)[1];
+    const backColor = art.match(/<i style="color:([^"]+)"/)[1];
+    const inkColor = art.match(/<b style="color:([^"]+)"/)[1];
+    const iconSvg = art.match(/<b[^>]*>([\s\S]*?)<\/b>/)[1];
+    const [vx, vy, vw] = iconSvg.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+    const inner = iconSvg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").trim();
+    const k = +(size / vw).toFixed(6);
+    const shift = vx || vy ? ` translate(${-vx} ${-vy})` : "";
+    artLayer = `<g transform="translate(${AIR} ${AIR}) scale(${k})${shift}"><g fill="${backColor}" stroke="${backColor}" stroke-width="3.4" stroke-linejoin="round">${inner}</g><g fill="${inkColor}">${inner}</g></g>`;
+  } else {
+    const openTag = art.match(/<svg[^>]*>/)[0];
+    const [vx, vy, vw] = openTag.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+    const wide = +openTag.match(/(?:width="|width:)([\d.]+)mm/)[1];
+    const inner = art.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").trim();
+    const k = +(wide / vw).toFixed(6);
+    const shift = vx || vy ? ` translate(${-vx} ${-vy})` : "";
+    const isWord = /class="[^"]*\bword\b/.test(openTag);
+    const isHand = /class="[^"]*\bhand\b/.test(openTag);
+    const fontAttrs = isWord ? ` font-family="${isHand ? "Manguito Hand" : "Manguito"}" font-weight="900"` : "";
+    artLayer = `<g transform="translate(${AIR} ${AIR}) scale(${k})${shift}"${fontAttrs}>${inner}</g>`;
+  }
+  return svg(+cut.w.toFixed(2), +cut.h.toFixed(2), `${back}${artLayer}${cutLayer}`);
+};
 /** The A4 sheet of the bold ones, placed by src/mockups/pack.py. */
 export const bigSheet = (cuts, set, spots) => {
   const all = spots.filter(([name]) => cuts[name]).map(([name, x, y, turn, k]) => [set.find(([n]) => n === name), cuts[name], x, y, turn, k]);

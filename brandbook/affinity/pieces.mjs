@@ -1,9 +1,8 @@
 // Draws the cards, papers and posts as their own Affinity files, one artboard per piece: node affinity/pieces.mjs [cards|paperwork|social|patterns]...
 // Run `node pieces.mjs affinity && python affinity/shapes.py pieces` first, with Affinity open and its MCP server on. Affinity may only save on the Desktop, so each file is saved there, moved to its folder and opened again.
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { draw } from "../../tools/affinity/draw.mjs";
+import { draw, openFile } from "../../tools/affinity/draw.mjs";
 
 const HERE = join(import.meta.dirname, ".."), COLUMNS = { cards: 4, paperwork: 6, social: 5, patterns: 6 }, want = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(COLUMNS);
 for (const set of want) {
@@ -17,7 +16,7 @@ for (const set of want) {
     await fill(id, left, top, items);
   }
   writeFileSync(join(HERE, `work/${set}.jpg`), Buffer.from(await look(), "base64"));
-  const made = await saveNew(basename(file).replace(".af", `-${Date.now()}.af`)); renameSync(made.split("\n").at(-1), file); execFileSync("open", ["-g", "-a", "Affinity", file]);
+  const made = await saveNew(basename(file).replace(".af", `-${Date.now()}.af`)); renameSync(made.split("\n").at(-1), file); openFile(file, { background: true });
   console.log(`${file}: ${boards.length} artboards`);
 }
 process.exit();

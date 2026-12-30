@@ -5,11 +5,14 @@ import re
 import sys
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
 BRAND = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(BRAND / "tools/affinity"))
+from svg_curves import ellipse_d, svg_to_curves
 NAMES = {700: "Bold", 800: "ExtraBold", 900: "Black"}
 K = 0.5522847
 
@@ -64,9 +67,68 @@ def color(c, alpha=1):
     return [*map(int, v[:3]), round(255 * alpha * (v[3] if len(v) > 3 else 1))]
 
 
-def curves(i):
+def shade_curves(i):
+    cx, cy = i["x"] + i["w"] / 2, i["y"] + i["h"] / 2
+    pad = i.get("blur", 0) * 1.5
+    rx, ry = i["w"] / 2 + pad, i["h"] / 2 + pad
+    d = ellipse_d(cx, cy, rx, ry)
+    if not d:
+        return []
+    r, g, b, a = color(i["color"])
+    return [{
+        "name": i["name"],
+        "d": d,
+        "radial": True,
+        "from": [cx, cy],
+        "to": [cx + rx, cy],
+        "toY": [cx, cy + ry],
+        "stops": [
+            [0, [r, g, b, a]],
+            [0.45, [r, g, b, round(a * 0.65)]],
+            [0.75, [r, g, b, round(a * 0.2)]],
+            [1, [r, g, b, 0]],
+        ],
+    }]
+
+
+def svg_item_curves(i, clip_counter):
+    parsed = urlsplit(i["src"])
+    pathname = unquote(parsed.path)
+    ink = "#000000"
+    if pathname.startswith("/brand/icons/tinted/"):
+        svg_path = BRAND / pathname.replace("/brand/icons/tinted/", "brand/icons/svg/", 1)
+        if parsed.query:
+            ink = unquote(parsed.query)
+    else:
+        svg_path = BRAND / pathname.lstrip("/")
+    shapes = svg_to_curves(
+        svg_path.read_text("utf8"),
+        (i["x"], i["y"], i["w"], i["h"]),
+        ink=ink,
+        fit=i.get("fit", "contain"),
+        invert=i.get("invert", False),
+    )
+    if shapes is None:
+        return [i["fallback"]] if i.get("fallback") else []
+    if not shapes:
+        return []
+    item = {**shapes[0], "name": i["name"]} if len(shapes) == 1 else {"name": i["name"], "group": shapes}
+    clip = i.get("clip")
+    if clip:
+        clip_counter[0] += 1
+        clip_name = f"{i['name']} clip {clip_counter[0]}"
+        item["inside"] = clip_name
+        return [{"name": clip_name, "d": box(clip["x"], clip["y"], clip["w"], clip["h"], clip["round"])}, item]
+    return [item]
+
+
+def curves(i, clip_counter):
     if "pixels" in i:
         return [i]
+    if i["kind"] == "shade":
+        return shade_curves(i)
+    if i["kind"] == "svg":
+        return svg_item_curves(i, clip_counter)
     if i["kind"] == "box":
         return [{"name": i["name"], "d": box(i["x"], i["y"], i["w"], i["h"], i["round"]), "fill": color(i["fill"])}]
     made = [{"name": i["name"][:60], "d": letters(i), "fill": color(i["color"], 1 if i["dots"] else i["alpha"])}]
@@ -78,4 +140,10 @@ def curves(i):
     return made
 
 
-print(json.dumps([{**b, "items": [c for i in b["items"] for c in curves(i)]} for b in json.load(sys.stdin)]))
+def convert_board(b):
+    clip_counter = [0]
+    return {**b, "items": [c for i in b["items"] for c in curves(i, clip_counter)]}
+
+
+if __name__ == "__main__":
+    print(json.dumps([convert_board(b) for b in json.load(sys.stdin)]))

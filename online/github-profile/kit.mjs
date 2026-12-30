@@ -56,7 +56,7 @@ export async function browser() {
     } catch { a.writeHead(404).end(); }
   });
   await new Promise((r) => server.listen(Number(process.env.PORT ?? 0), "127.0.0.1", r));
-  const profile = mkdtempSync(join(tmpdir(), "github-profile-")), chrome = startChrome(profile, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--use-angle=metal", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const profile = mkdtempSync(join(tmpdir(), "github-profile-")), chrome = startChrome(profile, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", ...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const ws = await chrome.ready(async () => {
     const port = await new Promise((r) => chrome.child.stderr.on("data", (d) => { const m = String(d).match(/127\.0\.0\.1:(\d+)\/devtools/); if (m) r(m[1]); }));
     let tab; while (!(tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"))) await wait(100);

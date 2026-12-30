@@ -1,15 +1,18 @@
 // Makes every piece: the papers (papers/), the cards (cards/), the posts and banner (posts/), the signature (signature/) and the stickers (stickers/), and their pictures for the slides (assets/pieces/).
 // Run: node pieces.mjs [papers|cards|social|stickers|affinity]... Then `pnpm build` for the book.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { startChrome } from "../tools/chrome.mjs";
+import { PYTHON } from "../tools/python.mjs";
 import { BOOK, data, doc } from "./src/kit.mjs";
 import { PAPERS, paper } from "./src/papers.mjs";
 import { cardSheet, cards, half, postPage, postcardSheet, postcards, posts, signature, signaturePictures, signatureViews, thanks, thanksSheet } from "./src/pieces.mjs";
 import { BOLD, ENGLISH } from "./src/bold.mjs";
 import { filmGif, lastFrame } from "./src/signature-gif.mjs";
-import { AIR, EDGE, bigSheet, SET, STICKER, alone, check, cutOut, cutter, oneCut, round, sheet, sheetCut, table } from "./src/stickers.mjs";
+import { AIR, EDGE, bigSheet, SET, STICKER, alone, check, cutOut, cutter, oneCut, round, sheet, sheetCut, stickerSvg, table } from "./src/stickers.mjs";
 
 const args = process.argv.slice(2), again = args.includes("--again"), want = args.filter((a) => a !== "--again"), on = (what) => !want.length || want.includes(what);
 const profile = mkdtempSync(join(tmpdir(), "pieces-")), chrome = startChrome(profile, ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--remote-debugging-port=0", "about:blank"]);
@@ -23,7 +26,7 @@ socket.onmessage = ({ data: text }) => { const m = JSON.parse(text); if (m.id) {
 let sessionId; const send = (method, params = {}) => new Promise((ok, no) => { calls.set(++count, [ok, no]); socket.send(JSON.stringify({ id: count, method, params, sessionId })); });
 const { targetId } = await send("Target.createTarget", { url: "about:blank" }); ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true })); await send("Page.enable");
 const work = join(BOOK, "work"); mkdirSync(work, { recursive: true });
-const show = async (html, query = "") => { const file = join(work, "piece.html"); writeFileSync(file, html); const loaded = new Promise((ok) => heard.set("Page.loadEventFired", ok)); await send("Page.navigate", { url: `file://${file}${query}` }); await loaded; await send("Runtime.evaluate", { expression: "document.fonts.ready.then(()=>Promise.all([...document.images].map((i)=>i.decode())))", awaitPromise: true }); };
+const show = async (html, query = "") => { const file = join(work, "piece.html"); writeFileSync(file, html); const loaded = new Promise((ok) => heard.set("Page.loadEventFired", ok)); await send("Page.navigate", { url: `${pathToFileURL(file).href}${query}` }); await loaded; await send("Runtime.evaluate", { expression: "document.fonts.ready.then(()=>Promise.all([...document.images].map((i)=>i.decode())))", awaitPromise: true }); };
 const size = (width, height, scale = 1) => send("Emulation.setDeviceMetricsOverride", { width: Math.ceil(width), height: Math.ceil(height), deviceScaleFactor: scale, mobile: false });
 const shoot = async (file, clip, format = "webp") => { mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, Buffer.from((await send("Page.captureScreenshot", { format, ...(format === "webp" ? { quality: 80 } : {}), clip: { ...clip, scale: 1 }, captureBeyondViewport: true })).data, "base64")); };
 const print = async (file) => { mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, Buffer.from((await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true })).data, "base64")); };
@@ -51,7 +54,9 @@ try {
       const word = art.includes('class="word'); cuts[name] = { ...await trace(EDGE, word ? 3 : 2.2), plate: plate && (await trace(0, word ? 5 : 1.2)).d };
     }
     writeFileSync(join(work, "cuts.json"), JSON.stringify(cuts)); check(cuts); for (const kind of ["png", "svg"]) rmSync(at("stickers", kind), { recursive: true, force: true }); await size(120 * mm, 120 * mm, 6);
-    for (const one of all) { const cut = cuts[one[0]]; await show(doc("auto", `body{background:none}${STICKER}`, cutOut(one, cut))); await shoot(at("stickers/png", `${one[0]}.png`), { x: 0, y: 0, width: cut.w * mm, height: cut.h * mm }, "png"); mkdirSync(at("stickers/svg"), { recursive: true }); const knife = oneCut(cut), twin = cuts[one[0].replace(/-en$/, "")]; if (!twin || twin === cut || oneCut(twin) !== knife) writeFileSync(at("stickers/svg", `${one[0]}.svg`), knife); }
+    mkdirSync(at("stickers/svg"), { recursive: true });
+    for (const one of all) { const cut = cuts[one[0]]; await show(doc("auto", `body{background:none}${STICKER}`, cutOut(one, cut))); await shoot(at("stickers/png", `${one[0]}.png`), { x: 0, y: 0, width: cut.w * mm, height: cut.h * mm }, "png"); writeFileSync(at("stickers/svg", `${one[0]}.svg`), stickerSvg(one, cut) ?? oneCut(cut)); }
+    execFileSync(PYTHON, ["-c", "import sys; from pathlib import Path; sys.path.insert(0, str(Path(sys.argv[1]).resolve())); from svg_curves import outline_svg_text\nfor p in sorted(Path(sys.argv[2]).glob('*.svg')):\n t = p.read_text(encoding='utf-8')\n if '<text' in t:\n  p.write_text(outline_svg_text(t), encoding='utf-8')", join(BOOK, "../tools/affinity"), at("stickers/svg")], { stdio: "inherit" });
     await size(148 * mm, 122 * mm, 4); await show(table(cuts)); await shoot(at("stickers/all-stickers.png"), { x: 0, y: 0, width: 148 * mm, height: 122 * mm }, "png"); await size(148 * mm, 122 * mm, 2.4); await shoot(at("assets/pieces/stickers.webp"), { x: 0, y: 0, width: 148 * mm, height: 122 * mm });
     await size(111 * mm, 308 * mm, 3); await show(sheet(cuts)); await print(at("stickers/print-pdf/sticker-sheet.pdf")); writeFileSync(at("stickers/svg/sticker-sheet-cut.svg"), sheetCut(cuts)); for (const [i, name] of ["sheet", "cut"].entries()) await shoot(at("assets/pieces", `sticker-${name}.webp`), { x: 3 * mm, y: (3 + i * 154) * mm, width: 105 * mm, height: 148 * mm });
     const spots = JSON.parse(readFileSync(at("src/spots.json"), "utf8")); await size(210 * mm, 594 * mm, 2.2); for (const lang of ["es", "en"]) { await show(bigSheet(cuts, all, spots[`sheet-${lang}`] ?? [])); await print(at(`stickers/print-pdf/sticker-sheet-bold-${lang}.pdf`)); await shoot(at(`assets/pieces/sticker-sheet-bold-${lang}.webp`), { x: 0, y: 0, width: 210 * mm, height: 297 * mm }); }

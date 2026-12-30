@@ -29,7 +29,21 @@ document.fonts.ready.then(() => {
       const style = getComputedStyle(e), r = place((e.matches(".word") ? range : e).getBoundingClientRect()), name = e === slide ? "Background" : (e.querySelector("b, h3, figcaption") ?? e).textContent.trim() || e.className || e.localName;
       if (!r.w || style.display === "none") continue;
       if (e.localName === "svg" && e.matches(".icon, .eyes")) { out.push({ kind: "icon", name: e.matches(".eyes") ? "Eyes" : "Icon", wide: e.viewBox.baseVal.width, svg: e.outerHTML, ...r, fill: style.color }); continue; }
-      if (e.matches(".word, svg:not(.cross), img[src^='data:image/svg']:not([data-file])")) { out.push({ kind: "art", name: e.getAttribute("aria-label") || e.alt || (e.matches(".word") ? e.textContent.trim() : "Drawing"), svg: e.localName === "svg" ? e.outerHTML : e.localName === "img" ? new TextDecoder().decode(Uint8Array.from(atob(e.src.split(",")[1]), (c) => c.charCodeAt(0))) : "", ink: style.color, nth: [...document.querySelectorAll(e.matches(".word") ? ".word" : e.localName)].indexOf(e), tag: e.matches(".word") ? ".word" : e.localName, ...r }); continue; }
+      if (e.matches(".word")) {
+        for (const b of e.querySelectorAll("b")) {
+          const bs = getComputedStyle(b), br = place(b.getBoundingClientRect()), tr = document.createRange();
+          tr.selectNodeContents(b);
+          const q = tr.getClientRects()[0];
+          if (!q || !b.textContent.trim()) continue;
+          ink.font = `${bs.fontWeight} ${bs.fontSize} ${bs.fontFamily}`;
+          const rise = ink.measureText("x").fontBoundingBoxAscent;
+          const shadows = bs.textShadow && bs.textShadow !== "none" ? [...bs.textShadow.matchAll(/(-?[\d.]+)px\s+(-?[\d.]+)px\s+[\d.]+px/g)].map(([, sx, sy]) => [+sx, +sy]) : [];
+          const hasBg = bs.backgroundImage.startsWith("url") && b.dataset.pattern;
+          out.push({ kind: "word-letter", layer: b.className, string: b.textContent, x: q.left - base.left, y: q.top - base.top + rise, size: px(bs.fontSize), space: px(bs.letterSpacing) || 0, weight: +bs.fontWeight, family: bs.fontFamily.split(",")[0].replaceAll('"', ""), color: bs.color, stroke: bs.webkitTextStrokeColor, strokeWidth: px(bs.webkitTextStrokeWidth) || 0, shadows, ...(hasBg ? { pattern: b.dataset.pattern, bgSize: px(bs.backgroundSize), bgAt: bs.backgroundPosition.split(" ").map((v) => (v.endsWith("px") ? px(v) : 0)), box: br } : {}) });
+        }
+        continue;
+      }
+      if (e.matches("svg:not(.cross), img[src^='data:image/svg']:not([data-file])")) { out.push({ kind: "art", name: e.getAttribute("aria-label") || e.alt || "Drawing", svg: e.localName === "svg" ? e.outerHTML : new TextDecoder().decode(Uint8Array.from(atob(e.src.split(",")[1]), (c) => c.charCodeAt(0))), ink: style.color, nth: [...document.querySelectorAll(e.localName)].indexOf(e), tag: e.localName, ...r }); continue; }
       if (e.localName === "svg") { out.push({ kind: "cross", name: e.matches(".tick") ? "Tick" : "Cross", ...r, stroke: style.stroke }); continue; }
       if (e.localName === "img") {
         const turned = e.closest("[style*=transform]");
